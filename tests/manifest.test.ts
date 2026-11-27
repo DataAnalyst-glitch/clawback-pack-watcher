@@ -18,6 +18,10 @@ describe("app.json (Form B)", () => {
     expect(cron.agent).toBe("pack-watcher-agent");
   });
 
+  it("declares exactly the pack-watcher-run skill", () => {
+    expect(app.skills).toEqual(["skills/pack-watcher-run"]);
+  });
+
   it("limits permissions", () => {
     expect(app.permissions.mcpTools).toEqual(["check_deadlines"]);
     expect(app.permissions.network).toBe(true);

@@ -358,7 +358,7 @@
         "timestamp": 1795805716244
       }
     ],
-    "6.2 Create the agent and skill, and bind the Crew state reporting": [
+    "6.2 Create the agent and skill, and record run-state reporting": [
       {
         "executionId": "7630ff3b-923e-4470-8965-883c31d7ecd7",
         "chatSessionId": "sess_7d250b1d-9960-4d16-a1ae-885f33fd3662",
@@ -390,6 +390,16 @@
         "executionId": "7630ff3b-923e-4470-8965-883c31d7ecd7",
         "chatSessionId": "sess_7d250b1d-9960-4d16-a1ae-885f33fd3662",
         "timestamp": 1795805845085
+      },
+      {
+        "executionId": "69982719-711d-48d8-b86e-5a475e8a7d73",
+        "chatSessionId": "sess_62181289-1af8-4b95-be3a-eb85a8d2101e",
+        "timestamp": 1795811180098
+      },
+      {
+        "executionId": "69982719-711d-48d8-b86e-5a475e8a7d73",
+        "chatSessionId": "sess_62181289-1af8-4b95-be3a-eb85a8d2101e",
+        "timestamp": 1795811371480
       }
     ],
     "6.4 OWNER: Install the app in Crew": [

@@ -38,7 +38,7 @@ The workspace is `c:\Users\ADMIN\Documents\clawback-pack-watcher` on Windows. Th
 - **Stale_Threshold**: The 90-day age above which `check_deadlines` reports a source as `STALE`. The threshold is fixed in the MCP server. Pack_Watcher has no threshold of its own.
 - **Report**: A Markdown file Pack_Watcher writes for one run. It has a Freshness section and a Links section.
 - **Freshness_Status**: The status of the Freshness section of a Report: `ok` or a value beginning with `failed:`.
-- **Links_Status**: The status of the Links section of a Report: `ok`, `skipped: <reason>`, or a value beginning with `failed:`. The sandbox failure value is "failed: pack file not readable by the sandbox".
+- **Links_Status**: The status of the Links section of a Report: `ok`, `skipped: <reason>`, or a value beginning with `failed:`. The sandbox failure value is "failed: pack file not readable by the sandbox". The link check failure value is "failed: link check error".
 - **Crew_Sandbox**: The restricted environment in which Crew runs the app, limited to the Permissions_Block.
 - **Report_Directory**: The `reports/` directory at the root of this repository (the workspace root).
 - **Checkout_Path**: The value of the Pack_Watcher setting `clawbackHourPath`, the absolute path of a local clawback-hour checkout.
@@ -109,7 +109,7 @@ The workspace is `c:\Users\ADMIN\Documents\clawback-pack-watcher` on Windows. Th
 3. WHEN the Weekly_Job fires, THE Pack_Watcher SHALL start one run that performs the freshness check and the Link_Check.
 4. IF a run is still in progress when the Weekly_Job fires, THEN THE Pack_Watcher SHALL skip the new run and record the skip in the Crew job state.
 5. THE Pack_Watcher SHALL manage only the cron job it created.
-6. WHEN a run starts, finishes, or fails, THE Pack_Watcher SHALL report the matching running, finished, or failed state to Crew so that the state shows on the app's rail icon.
+6. WHEN a run starts, finishes, or fails, THE Pack_Watcher SHALL show the matching running, finished, or failed state through the Report file and the agent session output (the console reporter). The Crew SDK documents no call to set a run state, so THE Pack_Watcher SHALL call no such API.
 
 ### Requirement 4: Clawback-hour checkout setting and MCP server start
 
@@ -194,11 +194,11 @@ The workspace is `c:\Users\ADMIN\Documents\clawback-pack-watcher` on Windows. Th
 4. IF `check_deadlines` returns empty output, THEN THE Pack_Watcher SHALL write a dated Report with Freshness_Status "failed: empty output".
 5. IF the Output_Parser returns a parse failure, THEN THE Pack_Watcher SHALL write a dated Report with Freshness_Status "failed: malformed output" and the parse failure description.
 6. IF the Output_Parser returns a Parsed_Output with zero Report_Rows, THEN THE Pack_Watcher SHALL write a dated Report with Freshness_Status "failed: no sources found".
-7. IF a Failed_Run occurs, THEN THE Pack_Watcher SHALL report the failed state to Crew.
-8. IF the Pack_Watcher cannot write the Report, THEN THE Pack_Watcher SHALL report the failed state to Crew with the write error message.
+7. IF a Failed_Run occurs, THEN THE Pack_Watcher SHALL show the failed state through the Report file and the agent session output.
+8. IF the Pack_Watcher cannot write the Report, THEN THE Pack_Watcher SHALL show the failed state with the write error message in the agent session output.
 9. WHEN a Failed_Run produces a Report, THE Pack_Watcher SHALL follow the filename, heading, and no-overwrite rules of Requirement 8.
 10. IF the call to `check_deadlines` has not returned within 60 seconds, THEN THE Pack_Watcher SHALL treat the call as a Tool_Error with the message "timeout".
-11. WHEN a run ends because of a Requirement 4 checkout path failure, THE Pack_Watcher SHALL report the failed state to Crew and follow the filename, heading, and no-overwrite rules of Requirement 8.
+11. WHEN a run ends because of a Requirement 4 checkout path failure, THE Pack_Watcher SHALL show the failed state through the Report file and the agent session output and follow the filename, heading, and no-overwrite rules of Requirement 8.
 12. IF the freshness check fails, THEN THE Pack_Watcher SHALL still run the Link_Check and write the Links section of the Report, and the reverse SHALL also hold when the Link_Check fails and the freshness check succeeds.
 13. IF the Link_Check fails (Requirement 20), THEN THE Pack_Watcher SHALL still write the Freshness section from the `check_deadlines` result.
 
@@ -213,7 +213,7 @@ The workspace is `c:\Users\ADMIN\Documents\clawback-pack-watcher` on Windows. Th
 3. THE Pack_Watcher SHALL not start, steer, or stop any Crew session.
 4. THE Pack_Watcher SHALL not invoke the `clawback-pack-builder` power.
 5. THE Pack_Watcher SHALL not write to the Checkout_Path.
-6. IF a run attempts an action outside the Permissions_Block, THEN THE Pack_Watcher SHALL abort that action, write a Report with status "failed: permission denied" in the section the action belongs to, and report the failed state to Crew.
+6. IF a run attempts an action outside the Permissions_Block, THEN THE Pack_Watcher SHALL abort that action, write a Report with status "failed: permission denied" in the section the action belongs to, and show the failed state in the agent session output.
 7. THE Pack_Watcher SHALL read the Pack_File read-only.
 
 ### Requirement 11: Read-only guard hook
@@ -394,9 +394,9 @@ The workspace is `c:\Users\ADMIN\Documents\clawback-pack-watcher` on Windows. Th
 1. IF a request for one Unique_URL fails, THEN THE Pack_Watcher SHALL continue to check every remaining Unique_URL.
 2. THE Pack_Watcher SHALL complete the Link_Check within `ceil(U / Link_Concurrency_Limit) × Link_Request_Timeout`, where U is the number of Unique_URLs, plus 10 seconds for start-up and report writing.
 3. IF an unexpected error occurs while checking one Unique_URL, THEN THE Pack_Watcher SHALL record that URL as `UNREACHABLE` with HTTP status `none` and continue.
-4. IF the Link_Check is aborted by Requirement 10 criterion 6, THEN THE Pack_Watcher SHALL set the Links_Status to "failed: permission denied" and report the failed state to Crew.
+4. IF the Link_Check is aborted by Requirement 10 criterion 6, THEN THE Pack_Watcher SHALL set the Links_Status to "failed: permission denied" and show the failed state in the agent session output.
 5. WHEN the Link_Check completes, THE Pack_Watcher SHALL set the Links_Status to `ok`, even when some links are `REDIRECT`, `BROKEN`, or `UNREACHABLE`.
-6. WHEN at least one link is `REDIRECT`, `BROKEN`, or `UNREACHABLE`, THE Pack_Watcher SHALL report the finished state to Crew and show the count of such links in the Report summary line.
+6. WHEN at least one link is `REDIRECT`, `BROKEN`, or `UNREACHABLE`, THE Pack_Watcher SHALL show the finished state in the agent session output and show the count of such links in the Report summary line.
 
 ### Requirement 21: Freshness board dashboard page (LOWEST PRIORITY, built last)
 
@@ -453,7 +453,7 @@ The workspace is `c:\Users\ADMIN\Documents\clawback-pack-watcher` on Windows. Th
 ## Decisions
 
 1. `minKiroCrewVersion` stays a placeholder (Requirement 15). The owner fills it with the Crew version installed on the owner's PC. No version is guessed.
-2. Notifications beyond the rail icon state are out of scope.
+2. Notifications beyond the Report file and the agent session output are out of scope.
 3. Read_Only_Guard scope: blocks writes outside the Workspace_Root, above all into the clawback-hour checkout. Development edits inside the repository are allowed. The watcher's own permissions limit the watcher to `reports/`.
 4. Network: `check_deadlines` makes no calls. The Link_Check needs read-only GETs, so `permissions.network` is `true`, the narrowest value the Manifest supports.
 5. Redirects are not followed. A 3xx response gets its own Link_Result `REDIRECT`, is shown with its status code and its Location_Value, and is not counted as `OK`. The Location_Value is display text only and is never requested.

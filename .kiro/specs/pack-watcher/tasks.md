@@ -75,9 +75,9 @@ Choices about test tasks and owner tasks:
 
   - [x] 2.4 Render the Links section and Links_Status
     - Extend `src/report/reportRenderer.ts` with the Links section: Links_Table (URL, HTTP status, result, Location, used by) with one row per Unique_URL in pack order, the summary line `Links: <a> OK, <b> REDIRECT, <c> BROKEN, <d> UNREACHABLE, <e> NOT FETCHED, <f> no official page.`, the "No official page" list, the sentence about one read-only GET per URL without following redirects, and the sentence that a REDIRECT target was shown and not requested so the maintainer should update the pack URL.
-    - Render each Links failure status with its message, including "No URL list was used because the Pack_File could not be read." for sandbox denial. Set Links_Status `ok` whenever the check ran to completion.
+    - Render each Links failure status with its message, including "No URL list was used because the Pack_File could not be read." for sandbox denial, and `failed: link check error` plus the error message when an unexpected error stops the whole Link_Check (a single-URL error stays UNREACHABLE). Set Links_Status `ok` whenever the check ran to completion.
     - Keep the Freshness section written when the Links section failed, and the reverse.
-    - Add example tests, including the sandbox-denial example (no request sent, Freshness still written).
+    - Add example tests, including the sandbox-denial example (no request sent, Freshness still written) and a `failed: link check error` example (message shown, Freshness still written, run not ended abnormally).
     - _Requirements: 9.12, 9.13, 13.21, 16.10, 16.11, 16.12, 16.14, 19.1, 19.2, 19.3, 19.4, 19.5, 19.6, 19.7, 19.8, 19.17, 20.4, 20.5, 20.6_
 
   - [x] 2.5 Write the pack-only URL property tests (theme c: requests are always a subset of the pack's URLs)
@@ -120,8 +120,8 @@ Choices about test tasks and owner tasks:
     - _Requirements: 4.2, 4.5, 4.6, 5.1, 5.2, 5.3, 5.4, 9.1, 9.10_
 
   - [x] 3.3 Implement the run orchestrator
-    - Create `scripts/run.ts`: compute the Run_Date (host local date), check `clawbackHourPath` (unset, empty, not a directory give the Requirement 4 reports for both sections), run the freshness check and the link check independently, render, write the report, and report running/finished/failed to Crew through an injected `CrewReporter` interface. Skip a new run while one is in progress and record the skip. Report failed for a Failed_Run, a write error, a checkout failure and a permission-denied abort. Write only to `reports/`; never write to the Checkout_Path, never start a Crew session, never use the `clawback-pack-builder` power.
-    - Make every dependency injectable so example tests cover each row of the Error Handling table. Do not invent a Crew SDK call: bind the real `CrewReporter` in task 6.2 against the documented SDK.
+    - Create `scripts/run.ts`: compute the Run_Date (host local date), check `clawbackHourPath` (unset, empty, not a directory give the Requirement 4 reports for both sections), run the freshness check and the link check independently, render, write the report, and show running/finished/failed through the Report file and the agent session output, using an injected console reporter. Skip a new run while one is in progress and record the skip. Report failed for a Failed_Run, a write error, a checkout failure and a permission-denied abort. Write only to `reports/`; never write to the Checkout_Path, never start a Crew session, never use the `clawback-pack-builder` power.
+    - Make every dependency injectable so example tests cover each row of the Error Handling table. The Crew SDK documents no run-state call, so call none; the console reporter stays (see task 6.2).
     - Copy PackReadResult status and detail into LinkCheckOutcome (task 2 open item 4).
     - _Requirements: 3.3, 3.4, 3.6, 4.3, 4.4, 5.4, 9.1, 9.2, 9.3, 9.4, 9.5, 9.6, 9.7, 9.8, 9.11, 9.12, 9.13, 10.1, 10.3, 10.4, 10.5, 10.6, 10.7, 16.14, 20.4, 20.6_
 
@@ -165,13 +165,14 @@ Choices about test tasks and owner tasks:
     - Contain only files that survive installation: no symlinks and no use of `node_modules` or `.git` content.
     - _Requirements: 1.1, 1.2, 1.3, 1.4, 1.5, 1.6, 2.1, 2.2, 2.3, 2.4, 2.5, 2.6, 2.7, 3.1, 3.2, 3.5, 4.1, 15.1_
 
-  - [x] 6.2 Create the agent and skill, and bind the Crew state reporting
-    - Create `agents/pack-watcher-agent.json`, a thin trigger whose only job on the cron message is to run `node --import tsx scripts/run.ts`. If the Manifest reference documents a skills contribution, add one skill file that holds the same run instructions. If it does not, add no skill and say so in the task notes.
-    - Bind the real `CrewReporter` in `scripts/run.ts` to the documented SDK call that sets the app's running, finished and failed state. If the documentation does not show such a call, stop and ask the user instead of inventing one.
+  - [x] 6.2 Create the agent and skill, and record run-state reporting
+    - Create `agents/pack-watcher-agent.json`, a thin trigger whose only job on the cron message is to run `node --import tsx scripts/run.ts`.
+    - The skill exists at `skills/pack-watcher-run/SKILL.md` and holds the run instructions. `app.json` now declares `"skills": ["skills/pack-watcher-run"]`.
+    - Run state is the Report file plus the agent session output. The Crew SDK documents no state call, so no SDK call is bound and the console reporter in `scripts/run.ts` stays.
     - _Requirements: 1.2, 3.3, 3.6, 9.7, 10.3_
 
   - [x] 6.3 Add manifest and release checks
-    - Add tests for `app.json`: cron expression and absence of `timezone` under Form B, `mcpTools` equals `["check_deadlines"]`, `network` is true, no `api` or `events` keys, the setting has no default.
+    - Add tests for `app.json`: cron expression and absence of `timezone` under Form B, `skills` equals `["skills/pack-watcher-run"]`, `mcpTools` equals `["check_deadlines"]`, `network` is true, no `api` or `events` keys, the setting has no default.
     - Add a `minKiroCrewVersion` test: with `UNFILLED`, print the warning line `minKiroCrewVersion: not filled` and pass; with `<major>.<minor>.<patch>`, pass; with anything else, fail with a message that names the field and the value.
     - Create `scripts/checkRelease.ts` and the npm script `check:release`: print `minKiroCrewVersion: not filled` and exit non-zero for `UNFILLED`; exit 0 for this check on a dotted numeric version.
     - _Requirements: 2.1, 2.2, 2.4, 2.5, 2.7, 3.2, 15.4, 15.5, 15.6, 15.7_
@@ -192,7 +193,9 @@ Choices about test tasks and owner tasks:
     - (b) Record the host time zone, because Run_Date is the host's local date.
     - (c) Confirm the state of the first scheduled firing against 09:00 India time (done in task 8.2).
     - (d) Decide on Requirement 3.2 (see the note in task 6.1) and update requirements.md only if the owner chooses to.
-    - Report back: whether `timezone` is accepted and honored; which cron form was kept; the host time zone; the decision on 3.2.
+    - (e) Settings to agent: `CLAWBACK_HOUR_PATH` stays the env var through which `scripts/run.ts` receives `clawbackHourPath` until the owner confirms how Crew passes app settings to agents. Switch only after that is confirmed.
+    - (f) Agent tool name: the tool name `shell` in `agents/pack-watcher-agent.json` is unverified. Confirm the agent can run `node --import tsx scripts/run.ts` through it.
+    - Report back: whether `timezone` is accepted and honored; which cron form was kept; the host time zone; the decision on 3.2; how Crew passes settings to agents; whether `shell` works.
     - _Requirements: 3.1, 3.2, 8.2_
 
 - [ ] 7. verify:install
@@ -213,11 +216,12 @@ Choices about test tasks and owner tasks:
     - Extend `README.md` (keep the badge at the top) with: install steps, the schedule (Monday 09:00 Asia/Kolkata, implemented as `30 3 * * 1` UTC under Form B, and that the host is expected to run on Asia/Kolkata time), the `reports/` directory, the `clawbackHourPath` setting, the fixed 90-day threshold in the MCP server, the Link_Check with its network permission and the Link_User_Agent, the REDIRECT result and the Location column, `verify:install` with its PASS and FAIL output and what to do on FAIL, and that `minKiroCrewVersion` is unfilled with the steps to fill it (including the fallback of filling it before install if Crew rejects the placeholder).
     - Do not claim that `check_deadlines` makes network calls.
     - Add these README limits for the Link_Check: Node `fetch` joins repeated Location headers into one value, and it normalizes URL text without adding a query or fragment.
+    - Add this README limit for runs: the in-process run lock is enough for a weekly run, and it does not protect against two separate processes.
     - _Requirements: 2.8, 14.4, 15.3, 22.7_
 
   - [~] 8.2 OWNER: First real run
     - The owner waits for the first scheduled Monday run (or triggers one in Crew if the owner's Crew offers that) and looks at the result.
-    - Report back: the file name in `reports/`; the Freshness_Status and Links_Status; the Run_Date; the time the job actually fired compared with 09:00 India time; the rail icon state; any REDIRECT, BROKEN or UNREACHABLE rows.
+    - Report back: the file name in `reports/`; the Freshness_Status and Links_Status; the Run_Date; the time the job actually fired compared with 09:00 India time; the finished or failed state shown in the agent session output; any REDIRECT, BROKEN or UNREACHABLE rows.
     - _Requirements: 3.3, 3.6, 8.1, 8.2, 8.10, 20.6_
 
   - [~] 8.3 Checkpoint - Ensure all tests pass

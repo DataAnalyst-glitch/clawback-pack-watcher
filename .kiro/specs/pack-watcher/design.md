@@ -47,6 +47,12 @@ Form B fires at the same instant as Form A. India is UTC+5:30 all year with no d
 
 `scripts/run.ts` does not gate on the Kolkata wall-clock date. Its Run_Date is the host's local date, as the requirements say. The install check records the host time zone so that the owner can see which date a scheduled run will use.
 
+The manifest declares `"agents": ["agents/pack-watcher-agent.json"]` and `"skills": ["skills/pack-watcher-run"]`. The skill holds the run instructions the agent follows; the agent JSON stays minimal.
+
+**Run state.** The Crew SDK documents no call to set a running, finished, or failed state, so Pack Watcher calls none. Run state is shown by the Report file and the agent session output, written through a console reporter (no Crew-bound reporter).
+
+**Run lock.** Requirement 3.4 (skip a run if one is in progress) is met by an in-process run lock in `scripts/run.ts`. That is sufficient for a weekly run, which has no concurrent callers; no file or cross-process lock is added.
+
 `pack-watcher-agent` is a minimal agent (`agents/pack-watcher-agent.json`) whose only job, on the cron message, is to run `node --import tsx scripts/run.ts` (via the agent's allowed tool surface) or — more simply and avoiding any dependency on what tools an agent may invoke — the agent's prompt instructs it to execute the single documented action needed: start the MCP server as a subprocess with cwd `clawbackHourPath`, call `check_deadlines`, read the pack file, run the link check, and write the report. All of the actual logic (parsing, URL collection, classification, rendering, writing) lives in plain TypeScript modules under `src/`, invoked by `scripts/run.ts`, so the agent step is a thin trigger and the real behavior is unit- and property-testable without a Crew runtime.
 
 ### How the Freshness board gets its data (open question, resolved)
@@ -112,13 +118,13 @@ flowchart TD
 ### Data flow for one weekly run
 
 1. Crew fires the Weekly_Job (Form A or Form B of the schedule, see Overview); the agent invokes `scripts/run.ts` with `today` = the Run_Date, the host's local date.
-2. `run.ts` reads the `clawbackHourPath` setting. If unset/empty/not-a-directory, it writes the Requirement 4 failure report directly (skipping steps 3–7) and reports failed state to Crew.
+2. `run.ts` reads the `clawbackHourPath` setting. If unset/empty/not-a-directory, it writes the Requirement 4 failure report directly (skipping steps 3–7) and shows the failed state in the agent session output.
 3. `run.ts` starts the MCP server (`node --import tsx mcp/pack-validator/src/server.ts`, cwd = `clawbackHourPath`) and calls `check_deadlines` with `{"country": "IN", "today": "<Run_Date>"}`, with a 60s timeout (Requirement 9.10).
 4. The raw text/error result is handed to `outputParser`, producing a `ParsedOutput`, a `PackInvalidResult`, or a `ParseFailure`.
 5. Independently, `run.ts` reads `packages/packs/in.json` under `clawbackHourPath`. `collectUrls` extracts `url`/`needs-official-url` entries; `dedupeUrls` reduces to Unique_URLs with first-appearance order and "used by" ids.
 6. `linkChecker` sends one GET per fetchable Unique_URL (concurrency ≤ 4, timeout 15s) through an injectable HTTP layer; `classifyResult` turns each outcome into a `LinkResult`; `locationDisplay` renders any `Location` header for REDIRECT rows.
 7. `reportRenderer` combines the freshness result and the link-check result into one Markdown document; `reportWriter` picks the filename (with `-<n>` collision suffix) and writes it to `reports/`.
-8. `run.ts` calls `setAppConfig()` with the structured summary, then reports the run's finished/failed state to Crew (Requirement 3.6, 9.7, 9.8, 9.11, 20.4, 20.6).
+8. `run.ts` calls `setAppConfig()` with the structured summary, then shows the run's finished/failed state through the console reporter in the agent session output (Requirement 3.6, 9.7, 9.8, 9.11, 20.4, 20.6).
 
 ## Components and Interfaces
 
@@ -204,6 +210,7 @@ interface LinkCheckRow {
 }
 
 interface LinkCheckOutcome {
+  // `failed: ${string}` also covers "failed: link check error" (unexpected error that stops the whole Link_Check)
   status: "ok" | `skipped: ${string}` | `failed: ${string}`;
   rows: LinkCheckRow[];
   noOfficialPageIds: string[];
@@ -425,12 +432,17 @@ Failure statuses are fixed strings produced by `run.ts`'s control flow, not comp
 | Pack_File invalid JSON | — | `failed: pack file invalid JSON` + parser error | 16.8 |
 | Pack_File has no `url` and no `needs-official-url` entries | — | `failed: no sources found` | 16.9 |
 | Crew_Sandbox denies reading Pack_File/dir | — | `failed: pack file not readable by the sandbox` + path + denial message; Links section shows "No URL list was used because the Pack_File could not be read." | 16.11, 16.12 |
+| Unexpected error stops the whole Link_Check (not a single URL; single-URL errors become `UNREACHABLE`) | — | `failed: link check error` + error message; Freshness section still written | Glossary Links_Status, 9.13, 20 |
 | Action outside Permissions_Block attempted | that section: `failed: permission denied` | | 10.6, 20.4 |
-| Report cannot be written | (report, if any, still attempted; failed state reported to Crew with write error) | | 9.8 |
+| Report cannot be written | (report, if any, still attempted; failed state shown in the agent session output with the write error) | | 9.8 |
 
-Rules that hold regardless of which cell above applies: a Freshness failure never prevents the Links section from running and being written, and the reverse holds too (Req 9.12 — formalized as Property 12). Every Failed_Run still goes through the normal filename/heading/no-overwrite path (Req 8, 9.9, 9.11) and reports the failed state to Crew (Req 3.6, 9.7).
+Rules that hold regardless of which cell above applies: a Freshness failure never prevents the Links section from running and being written, and the reverse holds too (Req 9.12 — formalized as Property 12). Every Failed_Run still goes through the normal filename/heading/no-overwrite path (Req 8, 9.9, 9.11) and shows the failed state in the agent session output (Req 3.6, 9.7).
 
 ### Open/unverifiable points carried into implementation
+
+Verify-at-install additions:
+- **Settings to agent.** Keep `CLAWBACK_HOUR_PATH` as the env var through which `scripts/run.ts` receives `clawbackHourPath` until install (task 6.6) shows how Crew passes app settings to agents. Then switch if Crew uses another mechanism.
+- **Agent tool name `shell`.** The tool name `shell` in `agents/pack-watcher-agent.json` is unverified. Confirm at install that the agent can run `node --import tsx scripts/run.ts` through it.
 
 1. **Cron timezone field.** The Manifest reference documents `name`, `every`/`cron_expr`, `message`, `agent`, `enabled` for `crons[]`, with no `timezone` field. **Decision (fallback):** the manifest uses Form B, `30 3 * * 1` (Monday 03:30 UTC, equal to Monday 09:00 Asia/Kolkata, UTC+5:30 with no daylight saving), with no `timezone` key, until this check settles the question. **Verify at install:** (a) whether Crew accepts and honors a `timezone` key; if yes, switch to Form A (`0 9 * * 1` with `timezone: "Asia/Kolkata"`); (b) whether, with no `timezone` key, Crew evaluates `cron_expr` in UTC. If Crew instead evaluates it in the host's local zone and the host is on Asia/Kolkata time, `30 3 * * 1` would fire at 03:30 India time, which is wrong, and the owner must use `0 9 * * 1` instead. (c) record the host time zone, because Run_Date is the host's local date (requirements Glossary, Assumption 6): under Form B the filename date is the same Monday as under Form A when the host is on UTC or ahead of UTC, or behind UTC by less than 3:30 hours. The first firing after install should be compared with 09:00 India time to confirm. This does not change any requirement about the content of a run; it only affects when the Weekly_Job fires.
 2. **`getAppConfig()`/`setAppConfig()` reachability without a `permissions.api` entry.** The SDK reference lists these as dedicated endpoints distinct from the generic `useAppApi()` passthrough, but does not explicitly confirm a UI page may call them with no `permissions.api` allowlist entry. **Verify at install:** if the Freshness board cannot read the stored summary, add the documented host endpoint path (not an invented one) to `permissions.api` and switch the board to `useAppApi()`.

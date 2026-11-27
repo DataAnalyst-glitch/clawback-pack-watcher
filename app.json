@@ -5,6 +5,7 @@
   "description": "Weekly freshness and link check for the Clawback Hour India pack.",
   "minKiroCrewVersion": "UNFILLED",
   "agents": ["agents/pack-watcher-agent.json"],
+  "skills": ["skills/pack-watcher-run"],
   "crons": [
     {
       "name": "weekly-pack-watch",
