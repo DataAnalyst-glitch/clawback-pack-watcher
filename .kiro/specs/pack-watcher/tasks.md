@@ -1,0 +1,278 @@
+# Implementation Plan: Pack Watcher
+
+## Overview
+
+Pack Watcher is implemented in TypeScript on Node.js (the language the design uses), run with `tsx`, tested with Vitest and fast-check. The plan follows the order the owner asked for: parser and report core, link check, report writer and run orchestrator, guard hook, CI and badge, Crew manifest/cron/agent, `verify:install`, README, and last the optional Freshness board.
+
+Choices about test tasks and owner tasks:
+
+- Property tests are grouped into six tasks, one per theme: (a) parser (1.3), (b) fresh/STALE copied from the tool, never recomputed (1.5), (c) pack-only URLs (2.5), (d) status-to-result classification including REDIRECT (2.6), (e) reports never overwritten and writes never leave the repository (4.2), (f) one failing section does not stop the other (2.7). Each of the 25 design properties (24 plus the guard Property 25) is assigned to exactly one of these tasks. The task text lists the property numbers. Where the format says each property is its own sub-task, I followed the user's grouping instead, and each property is still its own `it`/`fc.assert` inside the task.
+- Property test sub-tasks are NOT marked optional with `*`. The format says test sub-tasks SHOULD be marked optional, and does not force it, and the user wants these tests as real deliverables. Example-based tests are part of the implementation sub-task they check, so they are also not optional.
+- Theme (e) is one task with two properties: Property 11 (writer, task 3) and Property 25 (guard, task 4). It sits in task 4 as sub-task 4.2, after both implementations exist.
+- Checkpoints are sub-tasks (2.8, 5.3, 8.3) so that the nine top-level tasks keep the requested numbering.
+- Tasks labelled OWNER need the owner. An agent MUST NOT run them. They sit in the dependency graph only to fix their order. The owner reports the stated result back before the next task starts.
+- The Freshness board (task 9) is the last task. The format forbids a `*` on a top-level task, so task 9 itself is not starred. Its sub-tasks are starred, so the whole task can be skipped without affecting any other requirement.
+
+## Tasks
+
+- [ ] 1. Parser and report core, with tests
+  - [ ] 1.1 Scaffold the project
+    - Create `package.json` (scripts `test` as `vitest --run`), `tsconfig.json`, Vitest config, `.gitignore`, and install `typescript`, `tsx`, `vitest`, `fast-check` as dev dependencies. Commit a lockfile so `npm ci` works.
+    - Create `src/`, `scripts/`, `reports/` (with a `.gitkeep`) and `tests/` folders. Use `node:path` APIs for every path so it works on Windows.
+    - _Requirements: 12.3, 13.1, 13.11, 14.1, 14.3_
+
+  - [ ] 1.2 Define shared types, the output parser and the output printer
+    - Create `src/parser/types.ts`, `src/links/types.ts` and `src/report/types.ts` with the data models from the design (ReportRow, ParsedOutput, PackInvalidResult, ParseFailure, UniqueUrl, LinkResult, HttpOutcome, LinkCheckRow, LinkCheckOutcome, RunSummary).
+    - Implement `src/parser/outputParser.ts` per the grammar: detect `check_deadlines: E-PACK-INVALID` first, take status exactly as written, check row count against Y and STALE count against X, identify the first offending line. Accept a trailing newline.
+    - Implement `src/parser/outputPrinter.ts` to render a ParsedOutput in the same line forms.
+    - Add example tests: one header line, one Source_Line per kind, one unreadable-date line, one Summary line, one `E-PACK-INVALID` text.
+    - _Requirements: 6.1, 6.2, 6.3, 6.4, 6.5, 6.6, 6.7, 6.8, 6.9, 6.10, 13.12_
+
+  - [ ] 1.3 Write the parser property tests (theme a: parser)
+    - In `tests/parser.property.test.ts`, with fast-check and at least 100 runs per property, tag each test `Feature: pack-watcher, Property N: ...`.
+    - **Property 1: Row count matches the Summary's Y**
+    - **Property 3: Unreadable Source_Line always yields STALE/unreadable**
+    - **Property 4: Stale count matches the Summary's X**
+    - **Property 5: Malformed input always produces a located parse failure**
+    - **Property 6: E-PACK-INVALID text is preserved verbatim**
+    - **Property 7: Parse/print round trip**
+    - **Property 8: Parsing is idempotent**
+    - **Validates: Requirements 6.1, 6.3, 6.6, 6.7, 6.8, 6.9, 6.10, 6.11, 13.2, 13.4, 13.5, 13.6, 13.7, 13.8, 13.9, 13.10, 13.11**
+
+  - [ ] 1.4 Implement the report renderer for the Freshness section
+    - Create `src/report/reportRenderer.ts` as a pure function from (run date, freshness result, links outcome) to Markdown. Add the heading with the Run_Date, the Freshness_Status and Links_Status lines, the X-of-Y summary, one table row per Report_Row in tool order (kind, id, asOf, days old, status), `unreadable` and `n/a` for unreadable rows, and the sentence that staleness comes from `check_deadlines` with a 90-day threshold fixed in the MCP server. Never compute age or status.
+    - Render each Freshness failure status from the design's Error Handling table (tool unavailable, pack invalid, tool error, empty output, malformed output, no sources found, checkout path failures, permission denied) with its message.
+    - Leave the Links section as a call to a function that task 2.4 fills in. Keep the generation timestamp on its own line so the body is otherwise deterministic.
+    - Do not claim anywhere that `check_deadlines` makes network calls.
+    - Add example tests for each failure row of the table.
+    - _Requirements: 2.8, 4.3, 4.4, 7.1, 7.2, 7.3, 7.4, 7.5, 8.3, 8.4, 8.5, 8.6, 8.9, 8.10, 9.1, 9.2, 9.3, 9.4, 9.5, 9.6_
+
+  - [ ] 1.5 Write the "status copied from the tool" property tests (theme b: fresh/STALE never recomputed)
+    - In `tests/freshness.property.test.ts`, generate lines whose stated status contradicts what a 90-day rule would give, and check that the parser and the renderer keep the stated status.
+    - **Property 2: Readable Source_Line fields are preserved as-is**
+    - **Property 9: Freshness rendering is a faithful, order-preserving projection**
+    - **Property 10: Report body is deterministic given the same logical inputs**
+    - **Validates: Requirements 6.2, 6.4, 6.5, 7.1, 7.2, 7.3, 7.4, 8.4, 8.5, 8.6, 8.9, 8.10, 13.3**
+
+- [ ] 2. Link check, with tests
+  - [ ] 2.1 Implement URL collection and deduplication
+    - Create `src/links/urlCollector.ts` to read `packages/packs/in.json` read-only (path built from the Checkout_Path), parse it, and return the sources. Confirm the JSON path of the source list against the real Pack_File and record it in a code comment. Detect missing file, unreadable file, sandbox denial, invalid JSON, and no sources, with the exact Links_Status strings from the requirements.
+    - Create `src/links/urlDedupe.ts` to reduce to Unique_URLs in first-appearance order with `usedBy` ids, mark non-http(s) and malformed URLs `fetchable: false`, and return `needs-official-url` sources as No_Official_Page ids. Take URLs from the Pack_File only.
+    - Add example tests: missing file, unreadable file, sandbox-denied file, invalid JSON, empty pack.
+    - _Requirements: 13.13, 13.14, 13.15, 13.18, 13.20, 16.1, 16.2, 16.3, 16.4, 16.5, 16.6, 16.7, 16.8, 16.9, 16.11, 16.13_
+
+  - [ ] 2.2 Implement the link classifier and Location display
+    - Create `src/links/linkClassifier.ts`: 2xx is OK, 3xx is REDIRECT, any other status is BROKEN, timeout or network error is UNREACHABLE, an unfetchable URL is NOT FETCHED with HTTP status `none`.
+    - Create `src/links/locationDisplay.ts`: `-` for non-REDIRECT; `(no Location header)`; `(empty Location header)` for empty or whitespace; first header when several; truncate to 200 characters plus ` ... (truncated, <n> characters)`; replace backticks with apostrophes and control characters with `?`, escape `|` as `\|`, wrap in inline code. Display only. Never resolve, normalize or request the value.
+    - Add example tests for a relative value `/new/page` shown as written, and for each edge case above.
+    - _Requirements: 13.16, 13.22, 17.9, 18.1, 18.2, 18.3, 18.4, 18.5, 18.6, 19.9, 19.10, 19.11, 19.12, 19.13, 19.14, 19.15, 19.16_
+
+  - [ ] 2.3 Implement the HTTP layer and the link checker
+    - Create `src/links/httpLayer.ts` with the `HttpLayer` interface, `realHttpLayer` (Node `fetch`, `redirect: "manual"`, GET only, fixed Link_User_Agent containing "Pack Watcher" and "read-only weekly check", no body, cookies, Authorization, Proxy-Authorization or Referer, `Set-Cookie` discarded, headers only then the connection closed without reading the body, 15 s `AbortController` timeout) and `fakeHttpLayer` (scripted outcomes, simulated delays, records every requested URL).
+    - Create `src/links/linkChecker.ts`: one GET per fetchable Unique_URL, at most 4 in flight, per-URL failure isolation (an unexpected error becomes UNREACHABLE with status `none`), never requests anything that is not in the Unique_URL list.
+    - Add example tests with `fakeHttpLayer` only, including an absolute Location that is not in the pack and is never requested.
+    - _Requirements: 10.2, 12.8, 13.19, 17.1, 17.2, 17.3, 17.4, 17.5, 17.6, 17.7, 17.8, 17.10, 17.11, 17.12, 18.7, 20.1, 20.2, 20.3_
+
+  - [ ] 2.4 Render the Links section and Links_Status
+    - Extend `src/report/reportRenderer.ts` with the Links section: Links_Table (URL, HTTP status, result, Location, used by) with one row per Unique_URL in pack order, the summary line `Links: <a> OK, <b> REDIRECT, <c> BROKEN, <d> UNREACHABLE, <e> NOT FETCHED, <f> no official page.`, the "No official page" list, the sentence about one read-only GET per URL without following redirects, and the sentence that a REDIRECT target was shown and not requested so the maintainer should update the pack URL.
+    - Render each Links failure status with its message, including "No URL list was used because the Pack_File could not be read." for sandbox denial. Set Links_Status `ok` whenever the check ran to completion.
+    - Keep the Freshness section written when the Links section failed, and the reverse.
+    - Add example tests, including the sandbox-denial example (no request sent, Freshness still written).
+    - _Requirements: 9.12, 9.13, 13.21, 16.10, 16.11, 16.12, 16.14, 19.1, 19.2, 19.3, 19.4, 19.5, 19.6, 19.7, 19.8, 19.17, 20.4, 20.5, 20.6_
+
+  - [ ] 2.5 Write the pack-only URL property tests (theme c: requests are always a subset of the pack's URLs)
+    - In `tests/packOnly.property.test.ts`, use `fakeHttpLayer` and generate pack JSON documents and 3xx responses with any Location value.
+    - **Property 13: Collected URLs are a duplicate-free, order-preserving subset**
+    - **Property 14: URL deduplication is idempotent**
+    - **Property 15: No_Official_Page count matches needs-official-url count**
+    - **Property 18: Bad-scheme or malformed URLs are never fetched**
+    - **Property 19: Only Pack_File URLs are ever requested, even with adversarial Location headers**
+    - **Property 21: Every request uses a uniform, minimal shape**
+    - **Property 22: Per-request timeout and concurrency bound hold under generated delays**
+    - **Validates: Requirements 13.13, 13.14, 13.15, 13.18, 13.19, 16.2, 16.3, 16.4, 16.5, 17.1, 17.2, 17.3, 17.4, 17.5, 17.6, 17.7, 17.8, 17.9, 17.10, 17.11, 17.12, 20.2**
+
+  - [ ] 2.6 Write the classification property tests (theme d: status to result, including REDIRECT)
+    - In `tests/classification.property.test.ts`, use fake timers or the fake layer for delays.
+    - **Property 16: Classification is a total, deterministic function of the outcome**
+    - **Property 17: Links_Table is structurally consistent and its summary counts total correctly**
+    - **Property 20: Location_Display is stable, safe, and idempotent**
+    - **Property 24: Links_Status is "ok" whenever the check itself ran to completion**
+    - **Validates: Requirements 13.16, 13.17, 13.22, 18.1, 18.2, 18.3, 18.4, 18.5, 18.6, 18.7, 19.2, 19.3, 19.4, 19.5, 19.6, 19.8, 19.9, 19.10, 19.11, 19.12, 19.13, 19.14, 19.15, 19.16, 20.5**
+
+  - [ ] 2.7 Write the section-isolation property tests (theme f: one failing section does not stop the other)
+    - In `tests/isolation.property.test.ts`, cover both levels: freshness against links, and one URL against the other URLs.
+    - **Property 12: Freshness and Links sections fail independently**
+    - **Property 23: One failing URL never stops the others**
+    - **Validates: Requirements 9.12, 9.13, 20.1, 20.3**
+
+  - [ ] 2.8 Checkpoint - Ensure all tests pass
+    - Ensure all tests pass, ask the user if questions arise.
+
+- [ ] 3. Report writer and run orchestrator
+  - [ ] 3.1 Implement the report writer
+    - Create `src/report/reportWriter.ts` with a pure filename selector (`<Run_Date>-pack-watch.md`, else `-<n>.md` with the lowest `n` of 2 or more that names no existing file) and a writer that creates the file with an exclusive-create flag, only inside `reports/`. It never overwrites, edits or deletes an earlier Report.
+    - Add example tests with a temporary directory: first file, second run same day, gap in suffixes, write error.
+    - _Requirements: 8.1, 8.2, 8.7, 8.8, 9.8, 9.9, 10.1_
+
+  - [ ] 3.2 Implement the MCP client
+    - Create `src/mcp/mcpClient.ts`: start `node --import tsx mcp/pack-validator/src/server.ts` with the working directory set to the Checkout_Path (Windows drive letters and backslashes accepted), call `check_deadlines` once with `{"country":"IN","today":"<Run_Date>"}`, call no other tool, time out at 60 s and treat that as Tool_Error "timeout". Map a start failure or early exit to "tool unavailable".
+    - Add example tests with a fake MCP process.
+    - _Requirements: 4.2, 4.5, 4.6, 5.1, 5.2, 5.3, 5.4, 9.1, 9.10_
+
+  - [ ] 3.3 Implement the run orchestrator
+    - Create `scripts/run.ts`: compute the Run_Date (host local date), check `clawbackHourPath` (unset, empty, not a directory give the Requirement 4 reports for both sections), run the freshness check and the link check independently, render, write the report, and report running/finished/failed to Crew through an injected `CrewReporter` interface. Skip a new run while one is in progress and record the skip. Report failed for a Failed_Run, a write error, a checkout failure and a permission-denied abort. Write only to `reports/`; never write to the Checkout_Path, never start a Crew session, never use the `clawback-pack-builder` power.
+    - Make every dependency injectable so example tests cover each row of the Error Handling table. Do not invent a Crew SDK call: bind the real `CrewReporter` in task 6.2 against the documented SDK.
+    - _Requirements: 3.3, 3.4, 3.6, 4.3, 4.4, 5.4, 9.1, 9.2, 9.3, 9.4, 9.5, 9.6, 9.7, 9.8, 9.11, 9.12, 9.13, 10.1, 10.3, 10.4, 10.5, 10.6, 10.7, 16.14, 20.4, 20.6_
+
+- [ ] 4. Guard hook (Kiro hook)
+  - [ ] 4.1 Implement the Read_Only_Guard script and hook file
+    - Create `scripts/guard/readOnlyGuard.ts` with a pure `isInsideWorkspaceRoot(path)`: resolve relative paths against `c:\Users\ADMIN\Documents\clawback-pack-watcher`, convert backslashes, remove `.` and `..`, compare case-insensitively on whole segments, block other drives, UNC paths and `\\?\` or `\\.\` prefixes. The main function reads hook JSON from stdin, checks both paths for `smart_relocate`, walks existing ancestors and blocks a symlink or junction whose real target is outside the root, blocks when a real path or the input cannot be determined, exits 0 on allow with nothing on stdout except an optional permission decision, and exits 2 on block with the stderr message that contains the normalized path, the Workspace_Root, and "Pack Watcher guard: writes outside this repository are blocked."
+    - Create `.kiro/hooks/read-only-guard.json` (PreToolUse, matcher `fs_write|fs_append|str_replace|delete_file|semantic_rename|smart_relocate`, command `node --import tsx scripts/guard/readOnlyGuard.ts`). Use the `createHook` tool or write the file in the v1 hook format.
+    - Add example tests: allowed paths under `.kiro/specs/`, `docs/`, `reports/`, `app.json`; the sibling `clawback-pack-watcher-old`; `reports\..\..\clawback-hour\x.md`; another drive; UNC; `\\?\`; a real temporary symlink or junction to outside; unparseable input; `smart_relocate` with one outside path.
+    - The guard does not limit the watcher itself. The app's own permissions do that.
+    - _Requirements: 11.1, 11.2, 11.3, 11.4, 11.5, 11.6, 11.7, 11.8, 11.9, 11.10, 11.11, 11.12, 11.13, 11.14, 11.15_
+
+  - [ ] 4.2 Write the "writes are safe" property tests (theme e: reports never overwritten)
+    - In `tests/writes.property.test.ts`. This single task checks the writer from task 3 and the guard from this task.
+    - **Property 11: Report filename never collides with an existing file**
+    - **Property 25: Guard path containment is sound** (generated paths with `.`/`..`, mixed slashes, drive and UNC prefixes, arbitrary case, `\\?\` prefixes; allowed if and only if inside the Workspace_Root)
+    - **Validates: Requirements 8.2, 8.7, 8.8, 11.3, 11.4, 11.6, 11.7, 11.8, 11.9**
+
+- [ ] 5. CI workflow and README badge
+  - [ ] 5.1 Create the CI workflow
+    - Create `.github/workflows/ci.yml` triggered on `push` and `pull_request` with exactly these steps: checkout, `actions/setup-node`, `npm ci`, `npm test`. No other steps. Tests use `fakeHttpLayer`, so CI makes no live request to pack URLs.
+    - Add a test that parses `ci.yml` and asserts the triggers and the exact step list.
+    - _Requirements: 12.1, 12.2, 12.3, 12.4, 12.5, 12.8_
+
+  - [ ] 5.2 Add the CI badge to the README
+    - Edit `README.md` and put the badge near the top, using the `origin` owner and repository from the design: `[![CI](https://github.com/DataAnalyst-glitch/clawback-pack-watcher/actions/workflows/ci.yml/badge.svg)](https://github.com/DataAnalyst-glitch/clawback-pack-watcher/actions/workflows/ci.yml)`. Confirm the owner and repository name with `git remote -v` before writing.
+    - _Requirements: 12.6, 12.7_
+
+  - [ ] 5.3 Checkpoint - Ensure all tests pass
+    - Ensure all tests pass, ask the user if questions arise.
+
+- [ ] 6. Crew manifest, cron, agent and skill
+  - [ ] 6.1 Create `app.json`
+    - Use the Manifest reference at https://kiro.dev/docs/crew/apps/manifest/ and add no field it does not document. Declare the default mode (`resources: "gateway"`, `lifecycle: "gateway"`), the `clawbackHourPath` setting with no default, and `minKiroCrewVersion` set to the exact text `UNFILLED`. Never write a version number.
+    - Cron (design Form B, the fallback decision): name `weekly-pack-watch`, `cron_expr` `30 3 * * 1` (Monday 03:30 UTC, which is Monday 09:00 Asia/Kolkata because India is UTC+5:30 with no daylight saving), no `timezone` key, agent `pack-watcher-agent`. Switch to Form A (`0 9 * * 1` with `timezone: "Asia/Kolkata"`) only after task 6.6 says Crew honors a `timezone` key.
+    - Permissions: `mcpTools` is `["check_deadlines"]` only, `network: true`, `cron` limited to the Weekly_Job, `storage` limited to writing Reports, no `api` or `events` entries, no session-control access.
+    - NOTE: Either form satisfies Requirement 3.2 (Form A: `0 9 * * 1` with timezone `Asia/Kolkata`; Form B: `30 3 * * 1` in UTC). Use Form B until the install check (task 6.6) confirms the `timezone` key is honored.
+    - Contain only files that survive installation: no symlinks and no use of `node_modules` or `.git` content.
+    - _Requirements: 1.1, 1.2, 1.3, 1.4, 1.5, 1.6, 2.1, 2.2, 2.3, 2.4, 2.5, 2.6, 2.7, 3.1, 3.2, 3.5, 4.1, 15.1_
+
+  - [ ] 6.2 Create the agent and skill, and bind the Crew state reporting
+    - Create `agents/pack-watcher-agent.json`, a thin trigger whose only job on the cron message is to run `node --import tsx scripts/run.ts`. If the Manifest reference documents a skills contribution, add one skill file that holds the same run instructions. If it does not, add no skill and say so in the task notes.
+    - Bind the real `CrewReporter` in `scripts/run.ts` to the documented SDK call that sets the app's running, finished and failed state. If the documentation does not show such a call, stop and ask the user instead of inventing one.
+    - _Requirements: 1.2, 3.3, 3.6, 9.7, 10.3_
+
+  - [ ] 6.3 Add manifest and release checks
+    - Add tests for `app.json`: cron expression and absence of `timezone` under Form B, `mcpTools` equals `["check_deadlines"]`, `network` is true, no `api` or `events` keys, the setting has no default.
+    - Add a `minKiroCrewVersion` test: with `UNFILLED`, print the warning line `minKiroCrewVersion: not filled` and pass; with `<major>.<minor>.<patch>`, pass; with anything else, fail with a message that names the field and the value.
+    - Create `scripts/checkRelease.ts` and the npm script `check:release`: print `minKiroCrewVersion: not filled` and exit non-zero for `UNFILLED`; exit 0 for this check on a dotted numeric version.
+    - _Requirements: 2.1, 2.2, 2.4, 2.5, 2.7, 3.2, 15.4, 15.5, 15.6, 15.7_
+
+  - [ ] 6.4 OWNER: Install the app in Crew
+    - The owner (not an agent) runs the app with `kirocrew app dev`, then installs it from the local source path through `POST /api/apps/install`, and sets `clawbackHourPath` to the local clawback-hour checkout.
+    - If Crew rejects `minKiroCrewVersion: "UNFILLED"` (Assumption 14), do task 6.5 first and install again.
+    - Report back: install succeeded or the exact error text; whether `UNFILLED` was accepted; the trust-dialog permissions as shown.
+    - _Requirements: 14.1, 14.2, 15.1_
+
+  - [ ] 6.5 OWNER: Fill `minKiroCrewVersion`
+    - The owner reads the Crew version installed on the owner's PC and types it into `minKiroCrewVersion` in `app.json`, in the form `<major>.<minor>.<patch>`. No agent and no document may supply or guess this value. Then the owner runs `npm run check:release`.
+    - Report back: the version written, and whether `npm run check:release` passed.
+    - _Requirements: 15.2, 15.7_
+
+  - [ ] 6.6 OWNER: Run the install-time verifications from the design's verify-at-install list
+    - (a) Cron timezone: check whether Crew accepts and honors a `timezone` key; if yes, switch to Form A. Check whether, with no `timezone` key, Crew evaluates `30 3 * * 1` in UTC. If Crew evaluates it in the host's local zone and the host is on Asia/Kolkata time, `30 3 * * 1` would fire at 03:30 India time, which is wrong, and the owner must use `0 9 * * 1`.
+    - (b) Record the host time zone, because Run_Date is the host's local date.
+    - (c) Confirm the state of the first scheduled firing against 09:00 India time (done in task 8.2).
+    - (d) Decide on Requirement 3.2 (see the note in task 6.1) and update requirements.md only if the owner chooses to.
+    - Report back: whether `timezone` is accepted and honored; which cron form was kept; the host time zone; the decision on 3.2.
+    - _Requirements: 3.1, 3.2, 8.2_
+
+- [ ] 7. verify:install
+  - [ ] 7.1 Implement the install verification
+    - Create `scripts/verifyInstall.ts` and the npm script `verify:install`. Check, in order: the Checkout_Path is set and an existing directory, the Pack_File exists, the Pack_File can be read with the same read call the run uses, the content is valid JSON. Print `verify:install: PASS` and one line per check with exit 0, or `verify:install: FAIL`, the failed check name, the path and the error message with a non-zero exit. A sandbox denial prints the check as "pack file not readable by the sandbox". Print the host time zone.
+    - It writes no file, sends no network request, calls no MCP tool and starts no Crew session.
+    - Add example tests for the PASS output and each FAIL case, with file system test doubles.
+    - _Requirements: 22.1, 22.2, 22.3, 22.4, 22.5, 22.6, 22.8_
+
+  - [ ] 7.2 OWNER: Run `npm run verify:install`
+    - The owner runs the command after the install in task 6.4, under the same account and permissions the scheduled run uses.
+    - On FAIL, do what the README says, then run it again.
+    - Report back: the full PASS or FAIL output, especially whether the sandbox can read `packages/packs/in.json`.
+    - _Requirements: 16.11, 22.2, 22.4, 22.5_
+
+- [ ] 8. README write-up
+  - [ ] 8.1 Write the README sections
+    - Extend `README.md` (keep the badge at the top) with: install steps, the schedule (Monday 09:00 Asia/Kolkata, implemented as `30 3 * * 1` UTC under Form B, and that the host is expected to run on Asia/Kolkata time), the `reports/` directory, the `clawbackHourPath` setting, the fixed 90-day threshold in the MCP server, the Link_Check with its network permission and the Link_User_Agent, the REDIRECT result and the Location column, `verify:install` with its PASS and FAIL output and what to do on FAIL, and that `minKiroCrewVersion` is unfilled with the steps to fill it (including the fallback of filling it before install if Crew rejects the placeholder).
+    - Do not claim that `check_deadlines` makes network calls.
+    - _Requirements: 2.8, 14.4, 15.3, 22.7_
+
+  - [ ] 8.2 OWNER: First real run
+    - The owner waits for the first scheduled Monday run (or triggers one in Crew if the owner's Crew offers that) and looks at the result.
+    - Report back: the file name in `reports/`; the Freshness_Status and Links_Status; the Run_Date; the time the job actually fired compared with 09:00 India time; the rail icon state; any REDIRECT, BROKEN or UNREACHABLE rows.
+    - _Requirements: 3.3, 3.6, 8.1, 8.2, 8.10, 20.6_
+
+  - [ ] 8.3 Checkpoint - Ensure all tests pass
+    - Ensure all tests pass, ask the user if questions arise.
+
+- [ ] 9. Freshness board (LAST, lowest priority; the optional sub-tasks can be skipped and every other requirement is still met)
+  - [ ]* 9.1 Add the data feed for the board
+    - Create `src/report/configSummary.ts` to build the RunSummary object and call `setAppConfig()` from `scripts/run.ts` after writing the Report (design decision, no backend process). A failure of this call must not fail the run or change the Report.
+    - Add example tests for the summary built from success and failure runs.
+    - _Requirements: 21.2, 21.7_
+
+  - [ ]* 9.2 Build the board page and declare it
+    - Add `ui.pages` to `app.json`: route `/apps/pack-watcher`, label "Freshness board", an icon. Create `ui/src/PackWatcherBoard.tsx` following the Build your first app Vite and externals setup. Read the summary with `getAppConfig()`. Show the Run_Date, a link to the Latest_Report file, one row per source and one per Unique_URL, with the HTTP status and Location_Display on REDIRECT rows (plain text, never a link). Show the text label next to the colour on every row (green for fresh and OK, red for STALE, BROKEN and UNREACHABLE, amber for REDIRECT, neutral for NOT FETCHED) with a contrast ratio of at least 4.5:1.
+    - Show "No report yet. The first run is Monday 09:00 Asia/Kolkata." when there is no report, show a failed section's status and message in place of its rows while the other section still shows, and show "Latest report could not be read" with the file name and error when the data cannot be read. The page writes nothing, starts no run and makes no network request.
+    - _Requirements: 21.1, 21.2, 21.3, 21.4, 21.5, 21.6, 21.7, 21.8, 21.9_
+
+  - [ ]* 9.3 Write the board tests
+    - Add example and snapshot tests, kept apart from the rest of the suite: labels and colours, empty state, failed section, unreadable data, Location shown as plain text.
+    - _Requirements: 21.2, 21.3, 21.4, 21.6, 21.7, 21.8, 21.9_
+
+  - [ ]* 9.4 OWNER: Verify the board's data path
+    - The owner opens `/apps/pack-watcher` after a run and checks that the board shows the report. If it cannot read the summary, the fallback from the design is to add the documented config endpoint path to `permissions.api` and read it through `useAppApi()`.
+    - Report back: whether `getAppConfig()` worked from the page without a `permissions.api` entry.
+    - _Requirements: 21.2_
+
+## Notes
+
+- Tasks marked with `*` are optional and can be skipped. Only the Freshness board sub-tasks carry `*`, by the user's request. Test tasks are not optional.
+- Each task references specific requirements for traceability.
+- Property tests validate universal properties. Example tests validate specific cases and the Error Handling table.
+- OWNER tasks (6.4, 6.5, 6.6, 7.2, 8.2, 9.4) must not be run by an agent. They appear in the dependency graph only to fix their order.
+- No task edits `requirements.md`. Either schedule form satisfies 3.2 (see task 6.1).
+
+## Task Dependency Graph
+
+```json
+{
+  "waves": [
+    { "id": 0, "tasks": ["1.1"] },
+    { "id": 1, "tasks": ["1.2"] },
+    { "id": 2, "tasks": ["1.3", "1.4", "2.1", "2.2"] },
+    { "id": 3, "tasks": ["1.5", "2.3"] },
+    { "id": 4, "tasks": ["2.4"] },
+    { "id": 5, "tasks": ["2.5", "2.6", "2.7"] },
+    { "id": 6, "tasks": ["2.8"] },
+    { "id": 7, "tasks": ["3.1", "3.2", "4.1", "5.1"] },
+    { "id": 8, "tasks": ["3.3", "4.2", "5.2"] },
+    { "id": 9, "tasks": ["5.3"] },
+    { "id": 10, "tasks": ["6.1"] },
+    { "id": 11, "tasks": ["6.2", "6.3"] },
+    { "id": 12, "tasks": ["6.4"] },
+    { "id": 13, "tasks": ["6.5"] },
+    { "id": 14, "tasks": ["6.6"] },
+    { "id": 15, "tasks": ["7.1"] },
+    { "id": 16, "tasks": ["7.2"] },
+    { "id": 17, "tasks": ["8.1"] },
+    { "id": 18, "tasks": ["8.2"] },
+    { "id": 19, "tasks": ["8.3"] },
+    { "id": 20, "tasks": ["9.1"] },
+    { "id": 21, "tasks": ["9.2"] },
+    { "id": 22, "tasks": ["9.3", "9.4"] }
+  ]
+}
+```
