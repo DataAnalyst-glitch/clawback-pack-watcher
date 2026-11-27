@@ -2,14 +2,24 @@
   "name": "clawback-pack-watcher",
   "version": "0.1.0",
   "displayName": "Clawback Pack Watcher",
-  "description": "Weekly freshness and link check for the Clawback Hour India pack.",
-  "minKiroCrewVersion": "UNFILLED",
+  "description": "Every Monday it checks whether the official sources behind Clawback Hour's India scam-help guide are older than 90 days and whether their links still open, and it is read-only.",
+  "highlights": [
+    "Runs every Monday at 09:00, this computer's local time.",
+    "Fresh or STALE is copied from check_deadlines, with its fixed 90-day threshold, and is never recomputed.",
+    "Sends one read-only GET per unique pack URL; redirects are reported, not followed.",
+    "Writes one dated Markdown report per run, to reports/ only."
+  ],
+  "author": "the owner",
+  "license": "MIT",
+  "tags": ["clawback-hour", "freshness", "link-check", "read-only"],
+  "iconPath": "assets/icon/logo.png",
+  "minKiroCrewVersion": "0.13.1",
   "agents": ["agents/pack-watcher-agent.json"],
   "skills": ["skills/pack-watcher-run"],
   "crons": [
     {
       "name": "weekly-pack-watch",
-      "cron_expr": "30 3 * * 1",
+      "cron_expr": "0 9 * * 1",
       "message": "Run the weekly Pack Watcher check for the India pack.",
       "agent": "pack-watcher-agent"
     }

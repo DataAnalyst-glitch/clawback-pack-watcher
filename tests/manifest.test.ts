@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import {
   checkMinKiroCrewVersion,
@@ -9,11 +9,12 @@ const appText = readFileSync(new URL("../app.json", import.meta.url), "utf8");
 const app = JSON.parse(appText);
 
 describe("app.json (Form B)", () => {
-  it("has the weekly cron at 30 3 * * 1 without timezone", () => {
+  it("has the weekly cron at 0 9 * * 1 without timezone", () => {
     expect(app.crons).toHaveLength(1);
     const cron = app.crons[0];
     expect(cron.name).toBe("weekly-pack-watch");
-    expect(cron.cron_expr).toBe("30 3 * * 1");
+    expect(cron.cron_expr).toBe("0 9 * * 1");
+    expect(app.highlights[0]).toBe("Runs every Monday at 09:00, this computer's local time.");
     expect(cron).not.toHaveProperty("timezone");
     expect(cron.agent).toBe("pack-watcher-agent");
   });
@@ -35,6 +36,50 @@ describe("app.json (Form B)", () => {
     const prop = app.setup.configSchema.properties.clawbackHourPath;
     expect(prop).toBeDefined();
     expect(prop).not.toHaveProperty("default");
+  });
+});
+
+describe("store listing text", () => {
+  it("has a single-line description mentioning Monday and 90 days", () => {
+    expect(typeof app.description).toBe("string");
+    expect(app.description.length).toBeGreaterThan(0);
+    expect(app.description).not.toMatch(/[\r\n]/);
+    expect(app.description).toContain("Monday");
+    expect(app.description).toContain("90 days");
+  });
+
+  it("has 3 or 4 non-empty highlights", () => {
+    expect(Array.isArray(app.highlights)).toBe(true);
+    expect(app.highlights.length).toBeGreaterThanOrEqual(3);
+    expect(app.highlights.length).toBeLessThanOrEqual(4);
+    for (const h of app.highlights) {
+      expect(typeof h).toBe("string");
+      expect(h.trim().length).toBeGreaterThan(0);
+    }
+  });
+
+  it("has author, license and tags", () => {
+    expect(app.author).toBe("the owner");
+    expect(app.license).toBe("MIT");
+    expect(Array.isArray(app.tags)).toBe(true);
+    expect(app.tags.length).toBeGreaterThan(0);
+    for (const t of app.tags) expect(typeof t).toBe("string");
+  });
+});
+
+describe("app icon", () => {
+  it("iconPath points to a square PNG of at least 256x256", () => {
+    expect(app.iconPath).toBe("assets/icon/logo.png");
+    const url = new URL(`../${app.iconPath}`, import.meta.url);
+    expect(existsSync(url)).toBe(true);
+    const buf = readFileSync(url);
+    const signature = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
+    expect([...buf.subarray(0, 8)]).toEqual(signature);
+    expect(buf.subarray(12, 16).toString("ascii")).toBe("IHDR");
+    const width = buf.readUInt32BE(16);
+    const height = buf.readUInt32BE(20);
+    expect(width).toBe(height);
+    expect(width).toBeGreaterThanOrEqual(256);
   });
 });
 

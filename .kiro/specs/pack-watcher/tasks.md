@@ -1,4 +1,4 @@
-# Implementation Plan: Pack Watcher
+﻿# Implementation Plan: Pack Watcher
 
 ## Overview
 
@@ -159,9 +159,9 @@ Choices about test tasks and owner tasks:
 - [ ] 6. Crew manifest, cron, agent and skill
   - [x] 6.1 Create `app.json`
     - Use the Manifest reference at https://kiro.dev/docs/crew/apps/manifest/ and add no field it does not document. Declare the default mode (`resources: "gateway"`, `lifecycle: "gateway"`), the `clawbackHourPath` setting with no default, and `minKiroCrewVersion` set to the exact text `UNFILLED`. Never write a version number.
-    - Cron (design Form B, the fallback decision): name `weekly-pack-watch`, `cron_expr` `30 3 * * 1` (Monday 03:30 UTC, which is Monday 09:00 Asia/Kolkata because India is UTC+5:30 with no daylight saving), no `timezone` key, agent `pack-watcher-agent`. Switch to Form A (`0 9 * * 1` with `timezone: "Asia/Kolkata"`) only after task 6.6 says Crew honors a `timezone` key.
+    - Cron: name `weekly-pack-watch`, `cron_expr` `0 9 * * 1`, no `timezone` key, agent `pack-watcher-agent`. Crew treats `cron_expr` as the local time of the computer running Crew (owner install fact, 28 Nov: Crew Schedule showed `30 3 * * 1` as "3:30 AM · Mon" on an IST PC). Task 6.9 changed the earlier UTC form to this one.
     - Permissions: `mcpTools` is `["check_deadlines"]` only, `network: true`, `cron` limited to the Weekly_Job, `storage` limited to writing Reports, no `api` or `events` entries, no session-control access.
-    - NOTE: Either form satisfies Requirement 3.2 (Form A: `0 9 * * 1` with timezone `Asia/Kolkata`; Form B: `30 3 * * 1` in UTC). Use Form B until the install check (task 6.6) confirms the `timezone` key is honored.
+    - NOTE: Requirement 3.2 is satisfied by `0 9 * * 1` in the local time of the computer running Crew. The manifest has no cron timezone field.
     - Contain only files that survive installation: no symlinks and no use of `node_modules` or `.git` content.
     - _Requirements: 1.1, 1.2, 1.3, 1.4, 1.5, 1.6, 2.1, 2.2, 2.3, 2.4, 2.5, 2.6, 2.7, 3.1, 3.2, 3.5, 4.1, 15.1_
 
@@ -172,7 +172,7 @@ Choices about test tasks and owner tasks:
     - _Requirements: 1.2, 3.3, 3.6, 9.7, 10.3_
 
   - [x] 6.3 Add manifest and release checks
-    - Add tests for `app.json`: cron expression and absence of `timezone` under Form B, `skills` equals `["skills/pack-watcher-run"]`, `mcpTools` equals `["check_deadlines"]`, `network` is true, no `api` or `events` keys, the setting has no default.
+    - Add tests for `app.json`: cron expression `0 9 * * 1` and absence of `timezone`, `skills` equals `["skills/pack-watcher-run"]`, `mcpTools` equals `["check_deadlines"]`, `network` is true, no `api` or `events` keys, the setting has no default.
     - Add a `minKiroCrewVersion` test: with `UNFILLED`, print the warning line `minKiroCrewVersion: not filled` and pass; with `<major>.<minor>.<patch>`, pass; with anything else, fail with a message that names the field and the value.
     - Create `scripts/checkRelease.ts` and the npm script `check:release`: print `minKiroCrewVersion: not filled` and exit non-zero for `UNFILLED`; exit 0 for this check on a dotted numeric version.
     - _Requirements: 2.1, 2.2, 2.4, 2.5, 2.7, 3.2, 15.4, 15.5, 15.6, 15.7_
@@ -189,14 +189,39 @@ Choices about test tasks and owner tasks:
     - _Requirements: 15.2, 15.7_
 
   - [~] 6.6 OWNER: Run the install-time verifications from the design's verify-at-install list
-    - (a) Cron timezone: check whether Crew accepts and honors a `timezone` key; if yes, switch to Form A. Check whether, with no `timezone` key, Crew evaluates `30 3 * * 1` in UTC. If Crew evaluates it in the host's local zone and the host is on Asia/Kolkata time, `30 3 * * 1` would fire at 03:30 India time, which is wrong, and the owner must use `0 9 * * 1`.
-    - (b) Record the host time zone, because Run_Date is the host's local date.
-    - (c) Confirm the state of the first scheduled firing against 09:00 India time (done in task 8.2).
-    - (d) Decide on Requirement 3.2 (see the note in task 6.1) and update requirements.md only if the owner chooses to.
+    - (a) Cron time basis: already settled by the owner install fact (Crew treats `cron_expr` as the local time of the computer, manifest uses `0 9 * * 1`, no `timezone` key). Nothing to decide; confirm only at the first run (task 8.2).
+    - (b) Record the host time zone, because Run_Date and the 09:00 firing both use the host's local time.
+    - (c) Confirm the first scheduled firing happens at 09:00 on the host clock (done in task 8.2).
+    - (d) Requirement 3.2 now says 09:00 local time of the computer running Crew (task 6.9); nothing to decide.
     - (e) Settings to agent: `CLAWBACK_HOUR_PATH` stays the env var through which `scripts/run.ts` receives `clawbackHourPath` until the owner confirms how Crew passes app settings to agents. Switch only after that is confirmed.
     - (f) Agent tool name: the tool name `shell` in `agents/pack-watcher-agent.json` is unverified. Confirm the agent can run `node --import tsx scripts/run.ts` through it.
-    - Report back: whether `timezone` is accepted and honored; which cron form was kept; the host time zone; the decision on 3.2; how Crew passes settings to agents; whether `shell` works.
+    - Report back: the host time zone; the decision on 3.2; how Crew passes settings to agents; whether `shell` works.
     - _Requirements: 3.1, 3.2, 8.2_
+
+  - [x] 6.7 App icon
+    - Copy the Clawback Hour icon `C:\Users\ADMIN\Documents\clawback-hour\apps\web\public\icons\icon-512.png` (square PNG, 512x512, the non-maskable one) to `assets/icon/logo.png` as a regular file (no symlink).
+    - Add `"iconPath": "assets/icon/logo.png"` to `app.json`. The Kiro Crew manifest field takes a PNG that is square and at least 256x256.
+    - In the manifest test file from task 6.3, add a test that asserts `iconPath` equals `assets/icon/logo.png`, the file exists, it starts with the 8-byte PNG signature, and its width equals its height and is at least 256. Read width and height from the IHDR chunk (big-endian 32-bit values at byte offsets 16 and 20). Add no new dependency.
+    - Run `npm test` and `npm run typecheck`. Do not use git.
+    - _Requirements: 1.2, 1.5_
+
+  - [x] 6.8 Store listing text in app.json
+    - Edit `app.json` using only fields the Manifest reference at https://kiro.dev/docs/crew/apps/manifest/ documents (`highlights`, `author`, `license`, `tags`).
+    - Rewrite `description` as one plain line a stranger understands: every Monday it checks whether the official sources behind Clawback Hour's India scam-help guide are older than 90 days and whether their links still open, and it is read-only. The line must contain "Monday" and "90 days" and no newline.
+    - Add `highlights` with 3 or 4 short bullets (the manifest allows at most 10), each taken from what `requirements.md` specifies: the Monday 09:00 local-time run (3.2), fresh or STALE copied from `check_deadlines` with its fixed 90-day threshold and never recomputed (7.2, 7.5), one read-only GET per unique pack URL with redirects reported and not followed (17.1, 17.7, 19.17), and one dated Markdown report per run written to `reports/` only (8.2, 10.1). Do not claim that `check_deadlines` makes network calls (2.8). Claim nothing the requirements do not specify.
+    - Add `"author": "the owner"`, `"license": "MIT"` and `tags` as a short non-empty list of discovery tags (for example `clawback-hour`, `freshness`, `link-check`, `read-only`).
+    - Extend `tests/manifest.test.ts`: `description` is a single line, non-empty, and mentions "Monday" and "90 days"; `highlights` is an array of 3 or 4 non-empty strings; `author` equals `the owner`; `license` equals `MIT`; `tags` is a non-empty array of strings.
+    - Run `npm test` and `npm run typecheck`. Append the journal line as `.kiro/steering/journal.md` describes. Do not use git. Do not edit `requirements.md` or `design.md`.
+    - _Requirements: 1.2, 2.8, 7.5_
+
+  - [x] 6.9 Schedule fix
+    - Reason: the owner install on 28 Nov showed Crew Schedule displaying `30 3 * * 1` as "3:30 AM · Mon" on an IST PC with no UTC label, and the Manifest reference has no timezone field, so Crew treats `cron_expr` as the local time of the computer running Crew.
+    - (1) Change `cron_expr` in `app.json` to `"0 9 * * 1"`. Add no `timezone` key.
+    - (2) Change highlight 1 in `app.json` to "Runs every Monday at 09:00, this computer's local time."
+    - (3) Make the wording in `requirements.md` and `design.md` match: "09:00 local time of the computer running Crew", cron `0 9 * * 1`, no timezone key, no UTC conversion. Keep requirement and property numbering unchanged.
+    - (4) Update every test that checks the cron, in `tests/manifest.test.ts` and any other file (grep for `30 3`), to expect `0 9 * * 1` and the new highlight text.
+    - (5) Run `npm test` and `npm run typecheck`. Append the journal line as `.kiro/steering/journal.md` describes. Do not use git.
+    - _Requirements: 3.2, 14.4_
 
 - [ ] 7. verify:install
   - [~] 7.1 Implement the install verification
@@ -213,7 +238,7 @@ Choices about test tasks and owner tasks:
 
 - [ ] 8. README write-up
   - [~] 8.1 Write the README sections
-    - Extend `README.md` (keep the badge at the top) with: install steps, the schedule (Monday 09:00 Asia/Kolkata, implemented as `30 3 * * 1` UTC under Form B, and that the host is expected to run on Asia/Kolkata time), the `reports/` directory, the `clawbackHourPath` setting, the fixed 90-day threshold in the MCP server, the Link_Check with its network permission and the Link_User_Agent, the REDIRECT result and the Location column, `verify:install` with its PASS and FAIL output and what to do on FAIL, and that `minKiroCrewVersion` is unfilled with the steps to fill it (including the fallback of filling it before install if Crew rejects the placeholder).
+    - Extend `README.md` (keep the badge at the top) with: install steps, the schedule (Monday 09:00 local time of the computer running Crew, cron `0 9 * * 1`, and why: Crew treats `cron_expr` as the computer's local time), the `reports/` directory, the `clawbackHourPath` setting, the fixed 90-day threshold in the MCP server, the Link_Check with its network permission and the Link_User_Agent, the REDIRECT result and the Location column, `verify:install` with its PASS and FAIL output and what to do on FAIL, and that `minKiroCrewVersion` is unfilled with the steps to fill it (including the fallback of filling it before install if Crew rejects the placeholder).
     - Do not claim that `check_deadlines` makes network calls.
     - Add these README limits for the Link_Check: Node `fetch` joins repeated Location headers into one value, and it normalizes URL text without adding a query or fragment.
     - Add this README limit for runs: the in-process run lock is enough for a weekly run, and it does not protect against two separate processes.
@@ -221,7 +246,7 @@ Choices about test tasks and owner tasks:
 
   - [~] 8.2 OWNER: First real run
     - The owner waits for the first scheduled Monday run (or triggers one in Crew if the owner's Crew offers that) and looks at the result.
-    - Report back: the file name in `reports/`; the Freshness_Status and Links_Status; the Run_Date; the time the job actually fired compared with 09:00 India time; the finished or failed state shown in the agent session output; any REDIRECT, BROKEN or UNREACHABLE rows.
+    - Report back: the file name in `reports/`; the Freshness_Status and Links_Status; the Run_Date; the time the job actually fired compared with 09:00 on the host clock; the finished or failed state shown in the agent session output; any REDIRECT, BROKEN or UNREACHABLE rows.
     - _Requirements: 3.3, 3.6, 8.1, 8.2, 8.10, 20.6_
 
   - [~] 8.3 Checkpoint - Ensure all tests pass
@@ -235,7 +260,7 @@ Choices about test tasks and owner tasks:
 
   - [ ]* 9.2 Build the board page and declare it
     - Add `ui.pages` to `app.json`: route `/apps/pack-watcher`, label "Freshness board", an icon. Create `ui/src/PackWatcherBoard.tsx` following the Build your first app Vite and externals setup. Read the summary with `getAppConfig()`. Show the Run_Date, a link to the Latest_Report file, one row per source and one per Unique_URL, with the HTTP status and Location_Display on REDIRECT rows (plain text, never a link). Show the text label next to the colour on every row (green for fresh and OK, red for STALE, BROKEN and UNREACHABLE, amber for REDIRECT, neutral for NOT FETCHED) with a contrast ratio of at least 4.5:1.
-    - Show "No report yet. The first run is Monday 09:00 Asia/Kolkata." when there is no report, show a failed section's status and message in place of its rows while the other section still shows, and show "Latest report could not be read" with the file name and error when the data cannot be read. The page writes nothing, starts no run and makes no network request.
+    - Show "No report yet. The first run is Monday 09:00, this computer's local time." when there is no report, show a failed section's status and message in place of its rows while the other section still shows, and show "Latest report could not be read" with the file name and error when the data cannot be read. The page writes nothing, starts no run and makes no network request.
     - _Requirements: 21.1, 21.2, 21.3, 21.4, 21.5, 21.6, 21.7, 21.8, 21.9_
 
   - [ ]* 9.3 Write the board tests
@@ -253,7 +278,7 @@ Choices about test tasks and owner tasks:
 - Each task references specific requirements for traceability.
 - Property tests validate universal properties. Example tests validate specific cases and the Error Handling table.
 - OWNER tasks (6.4, 6.5, 6.6, 7.2, 8.2, 9.4) must not be run by an agent. They appear in the dependency graph only to fix their order.
-- No task edits `requirements.md`. Either schedule form satisfies 3.2 (see task 6.1).
+- The schedule fix (6.9) edits `requirements.md` and `design.md` for the local-time schedule (Requirement 3.2).
 
 ## Task Dependency Graph
 
@@ -272,17 +297,20 @@ Choices about test tasks and owner tasks:
     { "id": 9, "tasks": ["5.3"] },
     { "id": 10, "tasks": ["6.1"] },
     { "id": 11, "tasks": ["6.2", "6.3"] },
-    { "id": 12, "tasks": ["6.4"] },
-    { "id": 13, "tasks": ["6.5"] },
-    { "id": 14, "tasks": ["6.6"] },
-    { "id": 15, "tasks": ["7.1"] },
-    { "id": 16, "tasks": ["7.2"] },
-    { "id": 17, "tasks": ["8.1"] },
-    { "id": 18, "tasks": ["8.2"] },
-    { "id": 19, "tasks": ["8.3"] },
-    { "id": 20, "tasks": ["9.1"] },
-    { "id": 21, "tasks": ["9.2"] },
-    { "id": 22, "tasks": ["9.3", "9.4"] }
+    { "id": 12, "tasks": ["6.7"] },
+    { "id": 13, "tasks": ["6.8"] },
+    { "id": 14, "tasks": ["6.9"] },
+    { "id": 15, "tasks": ["6.4"] },
+    { "id": 16, "tasks": ["6.5"] },
+    { "id": 17, "tasks": ["6.6"] },
+    { "id": 18, "tasks": ["7.1"] },
+    { "id": 19, "tasks": ["7.2"] },
+    { "id": 20, "tasks": ["8.1"] },
+    { "id": 21, "tasks": ["8.2"] },
+    { "id": 22, "tasks": ["8.3"] },
+    { "id": 23, "tasks": ["9.1"] },
+    { "id": 24, "tasks": ["9.2"] },
+    { "id": 25, "tasks": ["9.3", "9.4"] }
   ]
 }
 ```

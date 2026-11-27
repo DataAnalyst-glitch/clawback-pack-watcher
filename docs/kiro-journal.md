@@ -19,3 +19,6 @@
 - 2026-11-27 | spec: pack-watcher | task: 1.3 parser property tests, Properties 1, 3-8 at 200 runs each (logged after the task on 2026-11-27) | files changed: tests/parser.property.test.ts | model: Claude Haiku 5.5 | tests: npm test 56 passed (per task report)
 - 2026-11-27 | spec: pack-watcher | task: 1.4 Freshness report renderer with failure-row example tests (logged after the task on 2026-11-27) | files changed: src/report/reportRenderer.ts, tests/report.renderer.test.ts | model: Claude Haiku 5.5 | tests: npm test 56 passed (per task report)
 - 2026-11-27 | spec: pack-watcher | task: 1.5 freshness property tests, Properties 2, 9, 10 at 200 runs each (logged after the task on 2026-11-27) | files changed: tests/freshness.property.test.ts | model: Claude Haiku 5.5 | tests: npm test 56 passed (per task report)
+- 2026-11-28 | spec: pack-watcher | task: 6.7 App icon (iconPath, 512x512 PNG, manifest test) | files changed: assets/icon/logo.png, app.json, tests/manifest.test.ts, docs/kiro-journal.md | model: Auto | tests: npm test 231 passed (21 files); npm run typecheck clean
+2026-11-28 | pack-watcher task 6.8 | app.json, tests/manifest.test.ts, docs/kiro-journal.md | Auto | npm test: 234 passed; npm run typecheck: passed
+2026-11-28 | pack-watcher 6.9 Schedule fix | app.json, tests/manifest.test.ts | Auto | npm test: 234 passed; npm run typecheck: ok

@@ -2,7 +2,7 @@
 
 ## Introduction
 
-Pack Watcher is a Kiro Crew app, packaged with an `app.json` manifest per the [Kiro Crew apps documentation](https://kiro.dev/docs/crew/apps/). Once a week, on Monday at 09:00 Asia/Kolkata, it does two checks on the India pack (`country: "IN"`) and writes one dated Markdown report to `reports/` in this repository.
+Pack Watcher is a Kiro Crew app, packaged with an `app.json` manifest per the [Kiro Crew apps documentation](https://kiro.dev/docs/crew/apps/). Once a week, on Monday at 09:00 local time of the computer running Crew, it does two checks on the India pack (`country: "IN"`) and writes one dated Markdown report to `reports/` in this repository.
 
 1. **Freshness check.** It calls the `check_deadlines` MCP tool, parses the tool's text output into report rows, and copies the tool's `fresh` or `STALE` verdict into the report. The tool decides using a fixed 90-day threshold inside the MCP server. Pack Watcher never recomputes it. `check_deadlines` makes no network calls.
 2. **Link check.** It reads `packages/packs/in.json` from the clawback-hour checkout, collects every source `url`, and sends one read-only GET to each unique URL. It reports each link as OK, REDIRECT, BROKEN, UNREACHABLE, or NOT FETCHED. For a REDIRECT it shows the HTTP status code and the `Location` header value as received, so the maintainer can update the pack. The `Location` value is display text only and is never requested.
@@ -43,7 +43,7 @@ The workspace is `c:\Users\ADMIN\Documents\clawback-pack-watcher` on Windows. Th
 - **Report_Directory**: The `reports/` directory at the root of this repository (the workspace root).
 - **Checkout_Path**: The value of the Pack_Watcher setting `clawbackHourPath`, the absolute path of a local clawback-hour checkout.
 - **MCP_Server**: The clawback-hour pack-validator server, started with the command `node --import tsx mcp/pack-validator/src/server.ts` and the working directory set to the Checkout_Path.
-- **Weekly_Job**: The Crew cron job, owned by Pack_Watcher, that starts a run every Monday at 09:00 in the Asia/Kolkata time zone.
+- **Weekly_Job**: The Crew cron job, owned by Pack_Watcher, that starts a run every Monday at 09:00 local time of the computer running Crew.
 - **Failed_Run**: A run whose Report has a Freshness_Status or a Links_Status that begins with `failed:`.
 - **Pack_File**: The file `packages/packs/in.json` under the Checkout_Path.
 - **Pack_Source**: One source entry in the Pack_File. A Pack_Source has either a `url` or the status `needs-official-url`.
@@ -105,7 +105,7 @@ The workspace is `c:\Users\ADMIN\Documents\clawback-pack-watcher` on Windows. Th
 #### Acceptance Criteria
 
 1. WHEN the app is installed, THE Pack_Watcher SHALL register exactly one Weekly_Job owned by the app.
-2. THE Weekly_Job SHALL fire every Monday at 09:00 Asia/Kolkata, using the cron expression `0 9 * * 1` with the timezone `Asia/Kolkata` if Crew honors a cron timezone key, and otherwise using the cron expression `30 3 * * 1` evaluated in UTC (Monday 03:30 UTC, the same instant, because India is UTC+5:30 with no daylight saving), and THE Pack_Watcher SHALL use the `30 3 * * 1` form until the install check settles whether Crew honors the timezone key.
+2. THE Weekly_Job SHALL fire every Monday at 09:00 local time of the computer running Crew, using the cron expression `0 9 * * 1` with no timezone key. Reason: the owner's install on 28 Nov showed Crew Schedule displaying `30 3 * * 1` as "3:30 AM · Mon" on a PC set to India Standard Time with no UTC label, and the Manifest reference documents no cron timezone field, so Crew evaluates `cron_expr` in the local time of the computer.
 3. WHEN the Weekly_Job fires, THE Pack_Watcher SHALL start one run that performs the freshness check and the Link_Check.
 4. IF a run is still in progress when the Weekly_Job fires, THEN THE Pack_Watcher SHALL skip the new run and record the skip in the Crew job state.
 5. THE Pack_Watcher SHALL manage only the cron job it created.
@@ -291,7 +291,7 @@ The workspace is `c:\Users\ADMIN\Documents\clawback-pack-watcher` on Windows. Th
 1. THE Pack_Watcher SHALL run under `kirocrew app dev` on Windows.
 2. THE Pack_Watcher SHALL install from a local source path through `POST /api/apps/install`.
 3. THE Pack_Watcher SHALL build file paths using separators and path APIs that work on Windows.
-4. THE Pack_Watcher README SHALL describe install, the schedule (Monday 09:00 Asia/Kolkata), the Report_Directory, the `clawbackHourPath` setting, the fixed 90-day threshold in the MCP_Server, the Link_Check with its network permission and the Link_User_Agent, the REDIRECT result and the Location column, the Install_Verification, and the steps to fill `minKiroCrewVersion`.
+4. THE Pack_Watcher README SHALL describe install, the schedule (Monday 09:00 local time of the computer running Crew), the Report_Directory, the `clawbackHourPath` setting, the fixed 90-day threshold in the MCP_Server, the Link_Check with its network permission and the Link_User_Agent, the REDIRECT result and the Location column, the Install_Verification, and the steps to fill `minKiroCrewVersion`.
 
 ### Requirement 15: minKiroCrewVersion placeholder
 
@@ -411,7 +411,7 @@ The workspace is `c:\Users\ADMIN\Documents\clawback-pack-watcher` on Windows. Th
 3. THE Freshness_Board SHALL show each row with a text label (`fresh`, `STALE`, `OK`, `REDIRECT`, `BROKEN`, `UNREACHABLE`, or `NOT FETCHED`) and a status colour: green for `fresh` and `OK`, red for `STALE`, `BROKEN`, and `UNREACHABLE`, amber (neither red nor green) for `REDIRECT`, and a neutral colour for `NOT FETCHED`.
 4. THE Freshness_Board SHALL show the text label next to the colour on every row, so that colour is never the only signal.
 5. THE Freshness_Board SHALL use text and background colours with a contrast ratio of at least 4.5:1, following the WCAG 2.x AA guideline for normal text, as a guideline and not as a certified conformance claim.
-6. IF the Report_Directory contains no Report, THEN THE Freshness_Board SHALL show the message "No report yet. The first run is Monday 09:00 Asia/Kolkata."
+6. IF the Report_Directory contains no Report, THEN THE Freshness_Board SHALL show the message "No report yet. The first run is Monday 09:00, this computer's local time."
 7. IF a section of the Latest_Report has a status beginning with `failed:`, THEN THE Freshness_Board SHALL show that status and its message in place of the rows of that section, and SHALL still show the rows of the other section when it succeeded.
 8. IF the Latest_Report cannot be read or cannot be parsed, THEN THE Freshness_Board SHALL show the message "Latest report could not be read" with the file name and the error message.
 9. THE Freshness_Board SHALL be read-only: it SHALL NOT write any file, SHALL NOT start or trigger a run, and SHALL NOT make any network request to a pack URL or any other external host.

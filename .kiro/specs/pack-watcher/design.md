@@ -1,8 +1,8 @@
-# Design Document
+﻿# Design Document
 
 ## Overview
 
-Pack Watcher is a Kiro Crew app. Each Monday at 09:00 Asia/Kolkata it runs a freshness check and a link check against the India pack, and writes one dated Markdown report to `reports/`. It is read-only toward the pack: it calls one MCP tool (`check_deadlines`) and sends read-only GET requests to URLs already present in the pack file. It never recomputes staleness and never follows redirects.
+Pack Watcher is a Kiro Crew app. Each Monday at 09:00 local time of the computer running Crew, it runs a freshness check and a link check against the India pack, and writes one dated Markdown report to `reports/`. It is read-only toward the pack: it calls one MCP tool (`check_deadlines`) and sends read-only GET requests to URLs already present in the pack file. It never recomputes staleness and never follows redirects.
 
 The app is packaged as a standard Crew app (`resources: "gateway"`, `lifecycle: "gateway"`, the default — [Apps overview](https://kiro.dev/docs/crew/apps/)). Its cron job runs an agent that performs the weekly run: start the MCP server, call `check_deadlines`, read the pack file, run the link check, render and write the report, and update the Freshness board's stored state.
 
@@ -10,42 +10,26 @@ This design covers Requirements 1–20 and 22 fully. Requirement 21 (the Freshne
 
 ### How the weekly run is implemented (decision, from the docs)
 
-The Manifest reference and Build-your-first-app page document crons as `{name, cron_expr | every, message, agent}`: Crew's cron registrar fires the named agent with the given prompt on schedule ([Manifest reference § Crons](https://kiro.dev/docs/crew/apps/manifest/), [Build your first app § Add a scheduled job](https://kiro.dev/docs/crew/apps/build-first-app/)). There is no documented "backend cron job" contribution distinct from the agent-triggered cron — backend processes in the docs are for HTTP servers reverse-proxied by the gateway, not scheduled work. Pack Watcher has two schedule forms, because the cron `timezone` field is not documented (see below).
+The Manifest reference and Build-your-first-app page document crons as `{name, cron_expr | every, message, agent}`: Crew's cron registrar fires the named agent with the given prompt on schedule ([Manifest reference § Crons](https://kiro.dev/docs/crew/apps/manifest/), [Build your first app § Add a scheduled job](https://kiro.dev/docs/crew/apps/build-first-app/)). There is no documented "backend cron job" contribution distinct from the agent-triggered cron — backend processes in the docs are for HTTP servers reverse-proxied by the gateway, not scheduled work. Pack Watcher uses one schedule form, described below.
 
-**Form A, with a timezone field (target form): Monday 09:00 Asia/Kolkata.**
+**Schedule: Monday 09:00 local time of the computer running Crew.**
 
 ```json
 "crons": [
   {
     "name": "weekly-pack-watch",
     "cron_expr": "0 9 * * 1",
-    "timezone": "Asia/Kolkata",
     "message": "Run the weekly Pack Watcher check for the India pack.",
     "agent": "pack-watcher-agent"
   }
 ]
 ```
 
-**Form B, fallback decision, used when the manifest has no cron timezone field: Monday 03:30 UTC, cron expression `30 3 * * 1`.**
+**Why this form (owner install fact, 28 Nov).** Crew Schedule shows the cron `30 3 * * 1` as "3:30 AM · Mon" on a PC set to India Standard Time, with no UTC label. The Manifest reference documents only `name`, `every`/`cron_expr`, `message`, `agent`, and `enabled` for `crons[]` and has no timezone field. Pack Watcher therefore treats `cron_expr` as the local time of the computer running Crew, uses `0 9 * * 1`, and sets no `timezone` key. A UTC-converted expression such as `30 3 * * 1` would fire at 03:30 local time and is not used.
 
-```json
-"crons": [
-  {
-    "name": "weekly-pack-watch",
-    "cron_expr": "30 3 * * 1",
-    "message": "Run the weekly Pack Watcher check for the India pack.",
-    "agent": "pack-watcher-agent"
-  }
-]
-```
+**Report date.** Requirements.md defines Run_Date as the local date of the machine running Crew (Glossary "Run_Date", Assumption 6), and `scripts/run.ts` passes that date as `today` and uses it in the filename. The Weekly_Job fires at 09:00 local time of that same machine, so the Run_Date is always the Monday on which the job fires. Pack Watcher does not shift the date to any other time zone.
 
-Form B fires at the same instant as Form A. India is UTC+5:30 all year with no daylight saving, so 09:00 Asia/Kolkata equals 03:30 UTC on every Monday and the offset never changes.
-
-**Which form the manifest uses until the install check settles it: Form B (`30 3 * * 1`, no `timezone` key).** The Manifest reference documents only `name`, `every`/`cron_expr`, `message`, `agent`, and `enabled` for `crons[]`, so Form B uses only documented fields. The owner switches to Form A only if the install check confirms that Crew accepts and honors a `timezone` field. Form B depends on Crew evaluating `cron_expr` in UTC when no timezone is given. That is also unconfirmed and is part of the same verify-at-install item.
-
-**Report date under either form.** Requirements.md defines Run_Date as the local date of the machine running Crew (Glossary "Run_Date", Assumption 6), and `scripts/run.ts` passes that date as `today` and uses it in the filename. Under Form B the run starts at 03:30 UTC, which is 09:00 in India, so on the owner's machine (Asia/Kolkata local time) the Run_Date is that Monday, the same date Form A gives. The dated filename is therefore the same Monday under both forms. This holds for any host whose local time is UTC or ahead of UTC, or behind UTC by less than 3:30 hours. On a host further behind UTC (for example a US time zone), 03:30 UTC Monday is still Sunday locally and the Run_Date would be that Sunday. Pack Watcher does not shift the date to Kolkata; it keeps the local-date rule from the requirements. The README states that the host machine is expected to run on Asia/Kolkata time.
-
-`scripts/run.ts` does not gate on the Kolkata wall-clock date. Its Run_Date is the host's local date, as the requirements say. The install check records the host time zone so that the owner can see which date a scheduled run will use.
+`scripts/run.ts` does not gate on any wall-clock date. Its Run_Date is the host's local date, as the requirements say. The install check records the host time zone so that the owner can see which date a scheduled run will use.
 
 The manifest declares `"agents": ["agents/pack-watcher-agent.json"]` and `"skills": ["skills/pack-watcher-run"]`. The skill holds the run instructions the agent follows; the agent JSON stays minimal.
 
@@ -68,7 +52,7 @@ Fallback if config proves not to be readable from a UI page at install time: add
 ```mermaid
 flowchart TD
     subgraph Crew["Kiro Crew"]
-        Cron["Weekly_Job cron (30 3 * * 1 UTC, or 0 9 * * 1 Asia/Kolkata)"]
+        Cron["Weekly_Job cron (0 9 * * 1, local time of the computer running Crew)"]
         Agent["pack-watcher-agent"]
         Board["Freshness board UI page (lowest priority)"]
         Config["App config storage\n(getAppConfig/setAppConfig)"]
@@ -117,7 +101,7 @@ flowchart TD
 
 ### Data flow for one weekly run
 
-1. Crew fires the Weekly_Job (Form A or Form B of the schedule, see Overview); the agent invokes `scripts/run.ts` with `today` = the Run_Date, the host's local date.
+1. Crew fires the Weekly_Job (`0 9 * * 1`, local time, see Overview); the agent invokes `scripts/run.ts` with `today` = the Run_Date, the host's local date.
 2. `run.ts` reads the `clawbackHourPath` setting. If unset/empty/not-a-directory, it writes the Requirement 4 failure report directly (skipping steps 3–7) and shows the failed state in the agent session output.
 3. `run.ts` starts the MCP server (`node --import tsx mcp/pack-validator/src/server.ts`, cwd = `clawbackHourPath`) and calls `check_deadlines` with `{"country": "IN", "today": "<Run_Date>"}`, with a 60s timeout (Requirement 9.10).
 4. The raw text/error result is handed to `outputParser`, producing a `ParsedOutput`, a `PackInvalidResult`, or a `ParseFailure`.
@@ -444,7 +428,7 @@ Verify-at-install additions:
 - **Settings to agent.** Keep `CLAWBACK_HOUR_PATH` as the env var through which `scripts/run.ts` receives `clawbackHourPath` until install (task 6.6) shows how Crew passes app settings to agents. Then switch if Crew uses another mechanism.
 - **Agent tool name `shell`.** The tool name `shell` in `agents/pack-watcher-agent.json` is unverified. Confirm at install that the agent can run `node --import tsx scripts/run.ts` through it.
 
-1. **Cron timezone field.** The Manifest reference documents `name`, `every`/`cron_expr`, `message`, `agent`, `enabled` for `crons[]`, with no `timezone` field. **Decision (fallback):** the manifest uses Form B, `30 3 * * 1` (Monday 03:30 UTC, equal to Monday 09:00 Asia/Kolkata, UTC+5:30 with no daylight saving), with no `timezone` key, until this check settles the question. **Verify at install:** (a) whether Crew accepts and honors a `timezone` key; if yes, switch to Form A (`0 9 * * 1` with `timezone: "Asia/Kolkata"`); (b) whether, with no `timezone` key, Crew evaluates `cron_expr` in UTC. If Crew instead evaluates it in the host's local zone and the host is on Asia/Kolkata time, `30 3 * * 1` would fire at 03:30 India time, which is wrong, and the owner must use `0 9 * * 1` instead. (c) record the host time zone, because Run_Date is the host's local date (requirements Glossary, Assumption 6): under Form B the filename date is the same Monday as under Form A when the host is on UTC or ahead of UTC, or behind UTC by less than 3:30 hours. The first firing after install should be compared with 09:00 India time to confirm. This does not change any requirement about the content of a run; it only affects when the Weekly_Job fires.
+1. **Cron time basis (resolved).** The owner's install on 28 Nov showed Crew Schedule displaying `30 3 * * 1` as "3:30 AM · Mon" on an IST PC with no UTC label, and the Manifest reference has no cron timezone field. Decision: `cron_expr` is the local time of the computer running Crew, so the manifest uses `0 9 * * 1` with no `timezone` key. Run_Date stays the host's local date (requirements Glossary, Assumption 6), so it is the Monday on which the job fires. **Verify at first run (task 8.2):** compare the actual firing time with 09:00 on the host clock.
 2. **`getAppConfig()`/`setAppConfig()` reachability without a `permissions.api` entry.** The SDK reference lists these as dedicated endpoints distinct from the generic `useAppApi()` passthrough, but does not explicitly confirm a UI page may call them with no `permissions.api` allowlist entry. **Verify at install:** if the Freshness board cannot read the stored summary, add the documented host endpoint path (not an invented one) to `permissions.api` and switch the board to `useAppApi()`.
 3. **Crew_Sandbox read access to `packages/packs/in.json` under an arbitrary `clawbackHourPath`.** Per Assumption 16 of the requirements, whether the sandbox lets a scheduled run read outside its own data folder is unconfirmed. This is exactly why Requirement 16.11/16.12 and Requirement 22 (Install_Verification) exist: the design does not guess, it detects and reports the denial distinctly, and `npm run verify:install` lets the owner find this before the first Monday run.
 4. **`minKiroCrewVersion: "UNFILLED"` acceptance at install.** Per Assumption 14, whether Crew's semver-prefixed version check rejects a non-semver placeholder string is unconfirmed. **Verify at install:** attempt `POST /api/apps/install` with the placeholder; if Crew rejects it, the owner must learn the installed Crew version first and fill it before install, which the README documents as a fallback path (Req 14.4, 15.3).
@@ -502,9 +486,9 @@ using the `origin` remote's owner/repo (`DataAnalyst-glitch/clawback-pack-watche
 
 | Component | Requirements satisfied |
 |---|---|
-| `app.json` manifest (crons, settings, permissions, platform) | 1, 2, 3.1, 3.2 (both forms satisfy it: Form A `0 9 * * 1` with timezone `Asia/Kolkata` if Crew honors a timezone key, Form B `30 3 * * 1` in UTC otherwise, used until the install check settles it; see below), 3.5, 4.1, 14.2, 15.1 |
+| `app.json` manifest (crons, settings, permissions, platform) | 1, 2, 3.1, 3.2 (`0 9 * * 1`, local time of the computer running Crew, no timezone key), 3.5, 4.1, 14.2, 15.1 |
 | `pack-watcher-agent` + Weekly_Job cron | 3.1–3.6 |
-| Run_Date handling in `scripts/run.ts` (host local date, same under Form A and Form B) | 8.2, Glossary Run_Date, Assumption 6 |
+| Run_Date handling in `scripts/run.ts` (host local date) | 8.2, Glossary Run_Date, Assumption 6 |
 | `scripts/run.ts` orchestrator (checkout path checks, Crew state reporting) | 4.2–4.6, 9.7, 9.8, 9.11, 10.3–10.6 |
 | `mcpClient` | 5.1–5.4, 9.1, 9.10 |
 | `outputParser` / `outputPrinter` | 6.1–6.11, 13.1–13.12 |
@@ -524,7 +508,7 @@ using the `origin` remote's owner/repo (`DataAnalyst-glitch/clawback-pack-watche
 | `minKiroCrewVersion` placeholder + `npm test`/`npm run check:release` checks | 15.1–15.7 |
 
 **Requirements the design cannot fully guarantee without a live install, flagged as verify-at-install items (not guessed):**
-- Requirement 3.2 allows both forms. Form A (`0 9 * * 1` with `timezone: "Asia/Kolkata"`) applies only if Crew honors a timezone key, which the documented cron schema does not show. Until the install check settles it, the manifest uses Form B, `30 3 * * 1` in UTC (Monday 03:30 UTC, equal to Monday 09:00 Asia/Kolkata). Both forms satisfy 3.2. Also unconfirmed: that Crew evaluates a cron with no timezone key in UTC. See Overview and Error Handling point 1.
+- Requirement 3.2 is satisfied by `0 9 * * 1` with no timezone key, because Crew evaluates `cron_expr` in the local time of the computer running Crew (owner install fact, 28 Nov). Confirm at the first scheduled run. See Overview and Error Handling point 1.
 - Requirement 21.2's data path (`getAppConfig()` from a UI page without a `permissions.api` entry) is not explicitly confirmed by the SDK reference — see Error Handling point 2, with a documented fallback.
 - Requirement 16.11/22.5's sandbox read behavior for a path outside the app's own data folder is unconfirmed by the docs — this is exactly the scenario Requirement 22 (Install_Verification) exists to surface, so the requirement is met by detection and reporting rather than by assuming success.
 - Requirement 15's acceptance of the `UNFILLED` placeholder string by Crew's install-time version check is unconfirmed — see Error Handling point 4; the README documents the fallback of filling the real version first if install rejects the placeholder.
