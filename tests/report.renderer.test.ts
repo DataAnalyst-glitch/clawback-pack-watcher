@@ -150,6 +150,17 @@ describe("renderReport: Freshness failure rows", () => {
     expect(text).toContain("Links_Status: failed: checkout path not configured");
   });
 
+  it("checkout path not configured names the env var, the config file and the problem", () => {
+    const configFile = "C:\\Users\\ADMIN\\.kiro\\crew\\pack-watcher.json";
+    const text = render(
+      { kind: "checkout-not-configured", configFile, problem: "the file is not valid JSON" },
+      LINKS_CHECKOUT_FAILED,
+    );
+    expect(text).toContain("CLAWBACK_HOUR_PATH");
+    expect(text).toContain(configFile);
+    expect(text).toContain("not valid JSON");
+  });
+
   it("checkout path not found contains the configured path", () => {
     const path = "C:\\Users\\ADMIN\\clawback-hour";
     const text = render({ kind: "checkout-not-found", path }, LINKS_CHECKOUT_FAILED);

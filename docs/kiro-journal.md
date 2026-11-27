@@ -22,3 +22,5 @@
 - 2026-11-28 | spec: pack-watcher | task: 6.7 App icon (iconPath, 512x512 PNG, manifest test) | files changed: assets/icon/logo.png, app.json, tests/manifest.test.ts, docs/kiro-journal.md | model: Auto | tests: npm test 231 passed (21 files); npm run typecheck clean
 2026-11-28 | pack-watcher task 6.8 | app.json, tests/manifest.test.ts, docs/kiro-journal.md | Auto | npm test: 234 passed; npm run typecheck: passed
 2026-11-28 | pack-watcher 6.9 Schedule fix | app.json, tests/manifest.test.ts | Auto | npm test: 234 passed; npm run typecheck: ok
+2026-11-28 | pack-watcher task 6.10 | package.json, package-lock.json, .gitignore, scripts/build.ts, dist/run.mjs, skills/pack-watcher-run/SKILL.md, agents/pack-watcher-agent.json, tests/selfContained.test.ts | Auto | npm test: 238 passed; npm run typecheck: ok; npm run build: ok
+2026-11-28 | pack-watcher 6.11 Checkout path config | src/config/checkoutPath.ts, src/config/checkoutPath.test.ts, scripts/run.ts, src/report/reportRenderer.ts, tests/report.renderer.test.ts, tests/selfContained.test.ts, dist/run.mjs | Auto | npm test: 249 passed; npm run typecheck: passed

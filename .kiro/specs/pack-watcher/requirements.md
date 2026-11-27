@@ -41,7 +41,8 @@ The workspace is `c:\Users\ADMIN\Documents\clawback-pack-watcher` on Windows. Th
 - **Links_Status**: The status of the Links section of a Report: `ok`, `skipped: <reason>`, or a value beginning with `failed:`. The sandbox failure value is "failed: pack file not readable by the sandbox". The link check failure value is "failed: link check error".
 - **Crew_Sandbox**: The restricted environment in which Crew runs the app, limited to the Permissions_Block.
 - **Report_Directory**: The `reports/` directory at the root of this repository (the workspace root).
-- **Checkout_Path**: The value of the Pack_Watcher setting `clawbackHourPath`, the absolute path of a local clawback-hour checkout.
+- **Checkout_Path**: The absolute path of a local clawback-hour checkout, resolved at the start of a run in this order: (1) the environment variable `CLAWBACK_HOUR_PATH`, when it is set and not empty; (2) the key `clawbackHourPath` in the Checkout_Config_File. The Manifest setting `clawbackHourPath` is informational and is not read by a run.
+- **Checkout_Config_File**: The JSON file `.kiro/crew/pack-watcher.json` in the home directory of the user running Crew (resolved with `os.homedir()`, never from the working directory), containing `{"clawbackHourPath": "<path>"}`. It lies outside the installed app folder so that Crew's app sync never removes it.
 - **MCP_Server**: The clawback-hour pack-validator server, started with the command `node --import tsx mcp/pack-validator/src/server.ts` and the working directory set to the Checkout_Path.
 - **Weekly_Job**: The Crew cron job, owned by Pack_Watcher, that starts a run every Monday at 09:00 local time of the computer running Crew.
 - **Failed_Run**: A run whose Report has a Freshness_Status or a Links_Status that begins with `failed:`.
@@ -82,6 +83,7 @@ The workspace is `c:\Users\ADMIN\Documents\clawback-pack-watcher` on Windows. Th
 4. THE Pack_Watcher SHALL use the default Crew mode (`resources: "gateway"`, `lifecycle: "gateway"`).
 5. THE Pack_Watcher SHALL contain only files that survive Crew installation, meaning no symlinks and no dependence on `node_modules` or `.git` content.
 6. WHERE the app requires a build step, THE Pack_Watcher SHALL complete that build step during Crew installation without network access beyond what the build tooling needs.
+7. THE Pack_Watcher SHALL run through a committed, self-contained bundle `dist/run.mjs` (all dependencies inlined) started with the command `node "$HOME/.kiro/crew/apps/clawback-pack-watcher/dist/run.mjs"`, and SHALL resolve the Report_Directory and every other app file from the location of that script, never from the working directory. Reason: the first real Crew run (28 Nov 02:57) ran in the cron's own workspace folder `cron_b782c1b8` and failed with `ERR_MODULE_NOT_FOUND` for the package `tsx`, because Crew gives each cron its own workspace folder and copies installed apps to `~/.kiro/crew/apps/{name}/`, so a run cannot rely on the working directory or on this repository's `node_modules`. The MCP_Server start command of Requirement 4 criterion 2 is unchanged and uses the clawback-hour checkout's own dependencies.
 
 ### Requirement 2: Least-privilege permissions
 
@@ -117,12 +119,14 @@ The workspace is `c:\Users\ADMIN\Documents\clawback-pack-watcher` on Windows. Th
 
 #### Acceptance Criteria
 
-1. THE Pack_Watcher SHALL expose the Checkout_Path as a user-configurable setting named `clawbackHourPath` with no default value.
+1. THE Pack_Watcher SHALL resolve the Checkout_Path at the start of each run from the environment variable `CLAWBACK_HOUR_PATH` first and, when that variable is unset or empty, from the string value of the key `clawbackHourPath` in the Checkout_Config_File. THE Manifest SHALL keep the documented setting `clawbackHourPath` with no default value as informational only. Reason: the first run through Crew (28 Nov 03:06) failed with "failed: checkout path not configured" because the Crew documentation gives no way to pass app settings to a cron agent, so neither the setting nor the environment variable reached the run.
 2. WHEN a run starts and the Checkout_Path is set and is an existing directory, THE Pack_Watcher SHALL start the MCP_Server with the command `node --import tsx mcp/pack-validator/src/server.ts` and the working directory set to the Checkout_Path.
-3. IF a run starts and the Checkout_Path is unset or empty, THEN THE Pack_Watcher SHALL skip the `check_deadlines` call and the Link_Check, and write a dated Report whose Freshness_Status and Links_Status are both "failed: checkout path not configured" and that names the setting `clawbackHourPath`.
+3. IF a run starts and neither the environment variable `CLAWBACK_HOUR_PATH` nor the Checkout_Config_File supplies a Checkout_Path, THEN THE Pack_Watcher SHALL skip the `check_deadlines` call and the Link_Check, and write a dated Report whose Freshness_Status and Links_Status are both "failed: checkout path not configured" and whose message names both sources: the environment variable `CLAWBACK_HOUR_PATH` and the full path of the Checkout_Config_File.
 4. IF a run starts and the Checkout_Path does not exist or is not a directory, THEN THE Pack_Watcher SHALL skip the `check_deadlines` call and the Link_Check, and write a dated Report whose Freshness_Status and Links_Status are both "failed: checkout path not found" and that contains the configured path.
 5. IF the MCP_Server fails to start or exits before returning a result, THEN THE Pack_Watcher SHALL treat the failure as an unavailable tool (see Requirement 9).
 6. THE Pack_Watcher SHALL accept a Checkout_Path written with Windows drive letters and backslashes.
+7. IF the Checkout_Config_File exists but cannot be read, is not valid JSON, or has a `clawbackHourPath` value that is not a string, THEN THE Pack_Watcher SHALL treat the Checkout_Path as not configured, write the Report of criterion 3 with the message additionally naming the Checkout_Config_File and the problem found, and end the run without a crash.
+8. THE Pack_Watcher SHALL resolve the Checkout_Config_File from `os.homedir()` and SHALL NOT resolve it from the working directory.
 
 ### Requirement 5: Obtain source data from check_deadlines
 
@@ -291,7 +295,7 @@ The workspace is `c:\Users\ADMIN\Documents\clawback-pack-watcher` on Windows. Th
 1. THE Pack_Watcher SHALL run under `kirocrew app dev` on Windows.
 2. THE Pack_Watcher SHALL install from a local source path through `POST /api/apps/install`.
 3. THE Pack_Watcher SHALL build file paths using separators and path APIs that work on Windows.
-4. THE Pack_Watcher README SHALL describe install, the schedule (Monday 09:00 local time of the computer running Crew), the Report_Directory, the `clawbackHourPath` setting, the fixed 90-day threshold in the MCP_Server, the Link_Check with its network permission and the Link_User_Agent, the REDIRECT result and the Location column, the Install_Verification, and the steps to fill `minKiroCrewVersion`.
+4. THE Pack_Watcher README SHALL describe install, the schedule (Monday 09:00 local time of the computer running Crew), the Report_Directory, the Checkout_Path resolution order and the Checkout_Config_File step, the fixed 90-day threshold in the MCP_Server, the Link_Check with its network permission and the Link_User_Agent, the REDIRECT result and the Location column, the Install_Verification, and the steps to fill `minKiroCrewVersion`.
 
 ### Requirement 15: minKiroCrewVersion placeholder
 

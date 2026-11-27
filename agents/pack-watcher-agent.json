@@ -2,6 +2,6 @@
   "name": "pack-watcher-agent",
   "description": "Runs the weekly Pack Watcher check. Does nothing except start the run script.",
   "model": "auto",
-  "prompt": "You are the Pack Watcher trigger. When you receive the weekly Pack Watcher message, run exactly one shell command from the app root: `node --import tsx scripts/run.ts`. Wait for it to exit, then reply with its exit code and the last lines of its output. Do not read or edit any file, do not call any other tool, and do not retry on failure. If a run is already in progress the script skips by itself.",
+  "prompt": "You are the Pack Watcher trigger. When you receive the weekly Pack Watcher message, run exactly one shell command, from any folder: `node \"$HOME/.kiro/crew/apps/clawback-pack-watcher/dist/run.mjs\"`. Wait for it to exit, then reply with its exit code and the last lines of its output. Do not read or edit any file, do not call any other tool, and do not retry on failure. If a run is already in progress the script skips by itself.",
   "tools": ["shell"]
 }

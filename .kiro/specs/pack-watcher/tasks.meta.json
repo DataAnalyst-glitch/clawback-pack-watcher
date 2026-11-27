@@ -514,6 +514,30 @@
         "chatSessionId": "sess_62181289-1af8-4b95-be3a-eb85a8d2101e",
         "timestamp": 1795814394157
       }
+    ],
+    "6.10 Self-contained run": [
+      {
+        "executionId": "55ae1c9e-d2bc-439e-b359-89b0558f1dec",
+        "chatSessionId": "sess_62181289-1af8-4b95-be3a-eb85a8d2101e",
+        "timestamp": 1795815066314
+      },
+      {
+        "executionId": "55ae1c9e-d2bc-439e-b359-89b0558f1dec",
+        "chatSessionId": "sess_62181289-1af8-4b95-be3a-eb85a8d2101e",
+        "timestamp": 1795815220218
+      }
+    ],
+    "6.11 Checkout path config": [
+      {
+        "executionId": "5e05a584-ff76-4c64-96d7-d5be471b2411",
+        "chatSessionId": "sess_62181289-1af8-4b95-be3a-eb85a8d2101e",
+        "timestamp": 1795815659460
+      },
+      {
+        "executionId": "5e05a584-ff76-4c64-96d7-d5be471b2411",
+        "chatSessionId": "sess_62181289-1af8-4b95-be3a-eb85a8d2101e",
+        "timestamp": 1795815816636
+      }
     ]
   }
 }

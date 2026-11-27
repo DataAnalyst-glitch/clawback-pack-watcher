@@ -1,4 +1,4 @@
-﻿# Design Document
+# Design Document
 
 ## Overview
 
@@ -37,7 +37,9 @@ The manifest declares `"agents": ["agents/pack-watcher-agent.json"]` and `"skill
 
 **Run lock.** Requirement 3.4 (skip a run if one is in progress) is met by an in-process run lock in `scripts/run.ts`. That is sufficient for a weekly run, which has no concurrent callers; no file or cross-process lock is added.
 
-`pack-watcher-agent` is a minimal agent (`agents/pack-watcher-agent.json`) whose only job, on the cron message, is to run `node --import tsx scripts/run.ts` (via the agent's allowed tool surface) or — more simply and avoiding any dependency on what tools an agent may invoke — the agent's prompt instructs it to execute the single documented action needed: start the MCP server as a subprocess with cwd `clawbackHourPath`, call `check_deadlines`, read the pack file, run the link check, and write the report. All of the actual logic (parsing, URL collection, classification, rendering, writing) lives in plain TypeScript modules under `src/`, invoked by `scripts/run.ts`, so the agent step is a thin trigger and the real behavior is unit- and property-testable without a Crew runtime.
+**Self-contained run (owner fact, first real run, 28 Nov 02:57).** The agent ran `node --import tsx scripts/run.ts` in the cron's own workspace folder `C:\Users\ADMIN\workplace\kirocrew-workspace\cron_b782c1b8` and failed with `ERR_MODULE_NOT_FOUND` (package `tsx`). Crew gives each cron its own workspace folder and copies installed apps to `~/.kiro/crew/apps/{name}/`, so the run cannot rely on the working directory or on this repository's `node_modules`. Design: `esbuild` (an explicit devDependency, `npm run build`) bundles `scripts/run.ts` into `dist/run.mjs` (Node ESM, platform node, all dependencies inlined, with a `createRequire` banner if a bundled CJS dependency needs it). `dist/run.mjs` is committed, as the Crew docs use committed dist builds. The run code resolves `reports/` and every other app file from the script's own location through `import.meta.url`, never from `process.cwd()`, so `reports/` is the installed app folder's `reports/`. The run command is `node "$HOME/.kiro/crew/apps/clawback-pack-watcher/dist/run.mjs"`. The MCP server is unchanged: it still starts with `node --import tsx` in the Checkout_Path and uses the clawback-hour checkout's own dependencies. The guard and the permissions must allow the new command.
+
+`pack-watcher-agent` is a minimal agent (`agents/pack-watcher-agent.json`) whose only job, on the cron message, is to run `node "$HOME/.kiro/crew/apps/clawback-pack-watcher/dist/run.mjs"` (via the agent's allowed tool surface) or — more simply and avoiding any dependency on what tools an agent may invoke — the agent's prompt instructs it to execute the single documented action needed: start the MCP server as a subprocess with cwd `clawbackHourPath`, call `check_deadlines`, read the pack file, run the link check, and write the report. All of the actual logic (parsing, URL collection, classification, rendering, writing) lives in plain TypeScript modules under `src/`, invoked by `scripts/run.ts`, so the agent step is a thin trigger and the real behavior is unit- and property-testable without a Crew runtime.
 
 ### How the Freshness board gets its data (open question, resolved)
 
@@ -47,6 +49,21 @@ Decision: after writing each Report, `scripts/run.ts` also calls `setAppConfig()
 
 Fallback if config proves not to be readable from a UI page at install time: add `/api/apps/pack-watcher/config` to `permissions.api` (it is a host-provided endpoint, not an app-invented one) and call it through `useAppApi()` instead of `getAppConfig()`. Either way, no file-read API is invented and no second backend process is added.
 
+### Checkout path resolution (Requirement 4)
+
+Reason: Crew documents no way to pass app settings to a cron agent, so neither the `clawbackHourPath` setting nor an environment variable reaches the run (first Crew run, 28 Nov 03:06: "failed: checkout path not configured").
+
+`scripts/run.ts` resolves the Checkout_Path in this order:
+
+1. Environment variable `CLAWBACK_HOUR_PATH`, when set and not an empty string. An empty string falls through to step 2.
+2. The Checkout_Config_File `<os.homedir()>/.kiro/crew/pack-watcher.json`, containing `{"clawbackHourPath": "<path>"}`. It lies outside the installed app folder `~/.kiro/crew/apps/clawback-pack-watcher/`, so Crew's app sync never wipes it. The path comes from `os.homedir()`, never from `process.cwd()`.
+3. Otherwise the run writes the existing "failed: checkout path not configured" Report. The message names both sources (the env var `CLAWBACK_HOUR_PATH` and the full config file path).
+
+If the config file exists but cannot be read, is not valid JSON, or holds a non-string `clawbackHourPath`, the Checkout_Path counts as not configured and the same Report message also names the config file and the problem. The run does not crash. The resolver takes the home directory and the environment as injected parameters, so tests never touch the real home directory.
+
+The `clawbackHourPath` entry in `app.json` stays (it is a documented Manifest field) and is informational only. The run does not read it.
+
+**Permission check.** The Manifest reference documents no permission for reading files. `permissions.storage` is limited to writing Reports (Requirement 2.6), and Requirement 10 limits writes, not reads. The run is a Node process started by the agent, so reading the config file needs no Permissions_Block entry as far as the docs show, and no permission is added. Whether the Crew_Sandbox allows that read is unconfirmed, the same open point as the Pack_File read (Error Handling point 3). **Verify at install:** `npm run verify:install` (Requirement 22) should report the Checkout_Path source it used. If the sandbox denies the read, report it as a permission gap to the owner instead of inventing a manifest field.
 ## Architecture
 
 ```mermaid
@@ -60,7 +77,7 @@ flowchart TD
 
     subgraph Runner["scripts/run.ts (orchestration)"]
         direction TB
-        Start["Resolve clawbackHourPath,\nstart MCP server"]
+        Start["Resolve Checkout_Path\n(env, then config file),\nstart MCP server"]
         Call["Call check_deadlines"]
         Links["Link check pipeline"]
         Render["Render report"]
@@ -101,8 +118,8 @@ flowchart TD
 
 ### Data flow for one weekly run
 
-1. Crew fires the Weekly_Job (`0 9 * * 1`, local time, see Overview); the agent invokes `scripts/run.ts` with `today` = the Run_Date, the host's local date.
-2. `run.ts` reads the `clawbackHourPath` setting. If unset/empty/not-a-directory, it writes the Requirement 4 failure report directly (skipping steps 3–7) and shows the failed state in the agent session output.
+1. Crew fires the Weekly_Job (`0 9 * * 1`, local time, see Overview); the agent runs the bundled `dist/run.mjs` (built from `scripts/run.ts`) with `today` = the Run_Date, the host's local date.
+2. `run.ts` resolves the Checkout_Path (see "Checkout path resolution" below). If unset/empty/not-a-directory, it writes the Requirement 4 failure report directly (skipping steps 3–7) and shows the failed state in the agent session output.
 3. `run.ts` starts the MCP server (`node --import tsx mcp/pack-validator/src/server.ts`, cwd = `clawbackHourPath`) and calls `check_deadlines` with `{"country": "IN", "today": "<Run_Date>"}`, with a 60s timeout (Requirement 9.10).
 4. The raw text/error result is handed to `outputParser`, producing a `ParsedOutput`, a `PackInvalidResult`, or a `ParseFailure`.
 5. Independently, `run.ts` reads `packages/packs/in.json` under `clawbackHourPath`. `collectUrls` extracts `url`/`needs-official-url` entries; `dedupeUrls` reduces to Unique_URLs with first-appearance order and "used by" ids.
@@ -402,7 +419,8 @@ Failure statuses are fixed strings produced by `run.ts`'s control flow, not comp
 
 | Condition | Freshness_Status | Links_Status | Requirement |
 |---|---|---|---|
-| `clawbackHourPath` unset/empty | `failed: checkout path not configured` (names `clawbackHourPath`) | same | 4.3 |
+| No Checkout_Path from env or config file | `failed: checkout path not configured` (names `CLAWBACK_HOUR_PATH` and the full config file path) | same | 4.3 |
+| Config file unreadable, invalid JSON, or `clawbackHourPath` not a string | `failed: checkout path not configured` (same message, plus the config file path and the problem) | same | 4.7 |
 | `clawbackHourPath` not an existing directory | `failed: checkout path not found` (includes path) | same | 4.4 |
 | MCP server fails to start / exits early | `failed: tool unavailable` | — (links check still runs) | 4.5, 9.1 |
 | `check_deadlines` returns `isError` with `E-PACK-INVALID` | `failed: pack invalid` + full error text | — | 9.2 |
@@ -425,8 +443,8 @@ Rules that hold regardless of which cell above applies: a Freshness failure neve
 ### Open/unverifiable points carried into implementation
 
 Verify-at-install additions:
-- **Settings to agent.** Keep `CLAWBACK_HOUR_PATH` as the env var through which `scripts/run.ts` receives `clawbackHourPath` until install (task 6.6) shows how Crew passes app settings to agents. Then switch if Crew uses another mechanism.
-- **Agent tool name `shell`.** The tool name `shell` in `agents/pack-watcher-agent.json` is unverified. Confirm at install that the agent can run `node --import tsx scripts/run.ts` through it.
+- **Settings to agent (resolved).** The first Crew run (28 Nov 03:06) showed that `CLAWBACK_HOUR_PATH` does not reach the cron agent and the Crew docs give no way to pass app settings to agents. The Checkout_Path is therefore read from the Checkout_Config_File (see "Checkout path resolution"). The env var stays as the first source for tests and manual runs.
+- **Agent tool name `shell`.** The tool name `shell` in `agents/pack-watcher-agent.json` is unverified. Confirm at install that the agent can run `node "$HOME/.kiro/crew/apps/clawback-pack-watcher/dist/run.mjs"` through it, that `$HOME` expands in the agent's shell on Windows (if not, the owner supplies the expanded path), and that the installed copy under `~/.kiro/crew/apps/clawback-pack-watcher/` includes `dist/` and `assets`.
 
 1. **Cron time basis (resolved).** The owner's install on 28 Nov showed Crew Schedule displaying `30 3 * * 1` as "3:30 AM · Mon" on an IST PC with no UTC label, and the Manifest reference has no cron timezone field. Decision: `cron_expr` is the local time of the computer running Crew, so the manifest uses `0 9 * * 1` with no `timezone` key. Run_Date stays the host's local date (requirements Glossary, Assumption 6), so it is the Monday on which the job fires. **Verify at first run (task 8.2):** compare the actual firing time with 09:00 on the host clock.
 2. **`getAppConfig()`/`setAppConfig()` reachability without a `permissions.api` entry.** The SDK reference lists these as dedicated endpoints distinct from the generic `useAppApi()` passthrough, but does not explicitly confirm a UI page may call them with no `permissions.api` allowlist entry. **Verify at install:** if the Freshness board cannot read the stored summary, add the documented host endpoint path (not an invented one) to `permissions.api` and switch the board to `useAppApi()`.

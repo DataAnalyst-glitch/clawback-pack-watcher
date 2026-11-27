@@ -1,4 +1,4 @@
-﻿# Implementation Plan: Pack Watcher
+# Implementation Plan: Pack Watcher
 
 ## Overview
 
@@ -166,7 +166,7 @@ Choices about test tasks and owner tasks:
     - _Requirements: 1.1, 1.2, 1.3, 1.4, 1.5, 1.6, 2.1, 2.2, 2.3, 2.4, 2.5, 2.6, 2.7, 3.1, 3.2, 3.5, 4.1, 15.1_
 
   - [x] 6.2 Create the agent and skill, and record run-state reporting
-    - Create `agents/pack-watcher-agent.json`, a thin trigger whose only job on the cron message is to run `node --import tsx scripts/run.ts`.
+    - Create `agents/pack-watcher-agent.json`, a thin trigger whose only job on the cron message is to run `node "$HOME/.kiro/crew/apps/clawback-pack-watcher/dist/run.mjs"` (changed from `node --import tsx scripts/run.ts` by task 6.10).
     - The skill exists at `skills/pack-watcher-run/SKILL.md` and holds the run instructions. `app.json` now declares `"skills": ["skills/pack-watcher-run"]`.
     - Run state is the Report file plus the agent session output. The Crew SDK documents no state call, so no SDK call is bound and the console reporter in `scripts/run.ts` stays.
     - _Requirements: 1.2, 3.3, 3.6, 9.7, 10.3_
@@ -178,7 +178,7 @@ Choices about test tasks and owner tasks:
     - _Requirements: 2.1, 2.2, 2.4, 2.5, 2.7, 3.2, 15.4, 15.5, 15.6, 15.7_
 
   - [~] 6.4 OWNER: Install the app in Crew
-    - The owner (not an agent) runs the app with `kirocrew app dev`, then installs it from the local source path through `POST /api/apps/install`, and sets `clawbackHourPath` to the local clawback-hour checkout.
+    - The owner (not an agent) runs the app with `kirocrew app dev`, then installs it from the local source path through `POST /api/apps/install`, and creates the config file `%USERPROFILE%\.kiro\crew\pack-watcher.json` containing `{"clawbackHourPath": "<path to the local clawback-hour checkout>"}` (task 6.11). The `clawbackHourPath` setting in the Crew UI is informational and is not read by a run.
     - If Crew rejects `minKiroCrewVersion: "UNFILLED"` (Assumption 14), do task 6.5 first and install again.
     - Report back: install succeeded or the exact error text; whether `UNFILLED` was accepted; the trust-dialog permissions as shown.
     - _Requirements: 14.1, 14.2, 15.1_
@@ -193,10 +193,11 @@ Choices about test tasks and owner tasks:
     - (b) Record the host time zone, because Run_Date and the 09:00 firing both use the host's local time.
     - (c) Confirm the first scheduled firing happens at 09:00 on the host clock (done in task 8.2).
     - (d) Requirement 3.2 now says 09:00 local time of the computer running Crew (task 6.9); nothing to decide.
-    - (e) Settings to agent: `CLAWBACK_HOUR_PATH` stays the env var through which `scripts/run.ts` receives `clawbackHourPath` until the owner confirms how Crew passes app settings to agents. Switch only after that is confirmed.
-    - (f) Agent tool name: the tool name `shell` in `agents/pack-watcher-agent.json` is unverified. Confirm the agent can run `node --import tsx scripts/run.ts` through it.
-    - Report back: the host time zone; the decision on 3.2; how Crew passes settings to agents; whether `shell` works.
-    - _Requirements: 3.1, 3.2, 8.2_
+    - (e) Settings to agent: resolved by task 6.11. Crew passes no app settings to agents, so `scripts/run.ts` reads the Checkout_Path from env `CLAWBACK_HOUR_PATH`, then from `%USERPROFILE%\.kiro\crew\pack-watcher.json`. Confirm only that the owner created that file and that the scheduled run can read it.
+    - (f) Agent tool name: the tool name `shell` in `agents/pack-watcher-agent.json` is unverified. Confirm the agent can run `node "$HOME/.kiro/crew/apps/clawback-pack-watcher/dist/run.mjs"` through it.
+    - (g) Install check: confirm `$HOME` expands in the agent's shell on Windows. If it does not, the owner supplies the expanded path and it replaces `$HOME` in `skills/pack-watcher-run/SKILL.md` and `agents/pack-watcher-agent.json`. Also confirm the installed copy under `~/.kiro/crew/apps/clawback-pack-watcher/` includes `dist/run.mjs` and `assets/`.
+    - Report back: the host time zone; the decision on 3.2; that the config file exists and the run read it; whether `shell` works.
+    - _Requirements: 1.7, 3.1, 3.2, 8.2_
 
   - [x] 6.7 App icon
     - Copy the Clawback Hour icon `C:\Users\ADMIN\Documents\clawback-hour\apps\web\public\icons\icon-512.png` (square PNG, 512x512, the non-maskable one) to `assets/icon/logo.png` as a regular file (no symlink).
@@ -223,6 +224,24 @@ Choices about test tasks and owner tasks:
     - (5) Run `npm test` and `npm run typecheck`. Append the journal line as `.kiro/steering/journal.md` describes. Do not use git.
     - _Requirements: 3.2, 14.4_
 
+  - [x] 6.10 Self-contained run
+    - Reason: the first real Crew run (28 Nov 02:57) ran `node --import tsx scripts/run.ts` in the cron workspace `C:\Users\ADMIN\workplace\kirocrew-workspace\cron_b782c1b8` and failed with `ERR_MODULE_NOT_FOUND` (package `tsx`). Crew gives each cron its own workspace folder and copies installed apps to `~/.kiro/crew/apps/{name}/`, so the run cannot rely on the cwd or on this repository's `node_modules`.
+    - (1) Add `esbuild` as an explicit devDependency and an npm script `build` that bundles `scripts/run.ts` into `dist/run.mjs` (Node ESM, platform node, all dependencies inlined; add a `createRequire` banner if bundled CJS dependencies need it). Commit `dist/run.mjs` and make sure `.gitignore` does not ignore it (the Crew docs use committed dist builds).
+    - (2) In the run code, resolve `reports/` and every other repository file (pack paths, config) from the script's own location through `import.meta.url`, never from `process.cwd()`. `reports/` must resolve to the installed app folder. Add a test that runs from a different cwd and still writes into the app's `reports/`.
+    - (3) Change `skills/pack-watcher-run/SKILL.md` and `agents/pack-watcher-agent.json` so the run command is `node "$HOME/.kiro/crew/apps/clawback-pack-watcher/dist/run.mjs"`. Update the wording of tasks 6.2 and 6.6 that names the old command (done in this edit). Note: the MCP server still starts with `node --import tsx` in the Checkout_Path and uses the clawback-hour checkout's own dependencies. The guard hook and the app permissions must allow the new command. The `$HOME` expansion and the installed copy containing `dist/` and `assets/` are checked at install in task 6.6 (g).
+    - (4) Tests: `dist/run.mjs` exists, and a fresh build into a temporary path is byte-identical to the committed file. Update the tests (including those under `scripts/guard` and `tests/`) that assert the old command.
+    - (5) Run `npm run build`, `npm test` and `npm run typecheck`. Append the journal line as `.kiro/steering/journal.md` describes. Do not use git.
+    - _Requirements: 1.7, 3.3, 4.2, 10.1_
+
+  - [x] 6.11 Checkout path config
+    - Reason: the first Crew run (28 Nov 03:06) failed with "failed: checkout path not configured" because `CLAWBACK_HOUR_PATH` does not reach the cron agent and the Crew docs give no way to pass app settings to agents.
+    - (1) In `scripts/run.ts` (or a small module it imports), resolve the Checkout_Path in this order: (a) env `CLAWBACK_HOUR_PATH`, when set and not an empty string; (b) the file `<os.homedir()>/.kiro/crew/pack-watcher.json` containing `{"clawbackHourPath": "<path>"}` (outside the app folder, so Crew's sync never wipes it); (c) otherwise the same "failed: checkout path not configured" Report as today, whose message names both sources (the env var `CLAWBACK_HOUR_PATH` and the full config file path). Resolve the file with `os.homedir()`, never from the cwd.
+    - (2) Config file that cannot be read, is not valid JSON, or has a non-string `clawbackHourPath`: treat the Checkout_Path as not configured, add the config file path and the problem to the message, and do not crash. An empty-string env var falls through to the file.
+    - (3) Make the home directory and the environment injectable. Tests (never touching the real home): env set wins over the file; empty env falls through to the file; file only; neither gives "checkout path not configured" naming both sources; unreadable or invalid-JSON file and non-string value give the not-configured Report naming the file.
+    - (4) Keep the `clawbackHourPath` setting in `app.json` unchanged (documented field, now informational). Update the skill text and the manifest test only if they mention the env var as the source.
+    - (5) Run `npm run build` to rebuild `dist/run.mjs`, then `npm test` and `npm run typecheck`. Append the journal line as `.kiro/steering/journal.md` describes. Do not use git.
+    - _Requirements: 4.1, 4.3, 4.7, 4.8_
+
 - [ ] 7. verify:install
   - [~] 7.1 Implement the install verification
     - Create `scripts/verifyInstall.ts` and the npm script `verify:install`. Check, in order: the Checkout_Path is set and an existing directory, the Pack_File exists, the Pack_File can be read with the same read call the run uses, the content is valid JSON. Print `verify:install: PASS` and one line per check with exit 0, or `verify:install: FAIL`, the failed check name, the path and the error message with a non-zero exit. A sandbox denial prints the check as "pack file not readable by the sandbox". Print the host time zone.
@@ -238,7 +257,7 @@ Choices about test tasks and owner tasks:
 
 - [ ] 8. README write-up
   - [~] 8.1 Write the README sections
-    - Extend `README.md` (keep the badge at the top) with: install steps, the schedule (Monday 09:00 local time of the computer running Crew, cron `0 9 * * 1`, and why: Crew treats `cron_expr` as the computer's local time), the `reports/` directory, the `clawbackHourPath` setting, the fixed 90-day threshold in the MCP server, the Link_Check with its network permission and the Link_User_Agent, the REDIRECT result and the Location column, `verify:install` with its PASS and FAIL output and what to do on FAIL, and that `minKiroCrewVersion` is unfilled with the steps to fill it (including the fallback of filling it before install if Crew rejects the placeholder).
+    - Extend `README.md` (keep the badge at the top) with: install steps, the schedule (Monday 09:00 local time of the computer running Crew, cron `0 9 * * 1`, and why: Crew treats `cron_expr` as the computer's local time), the `reports/` directory, the Checkout_Path resolution (env `CLAWBACK_HOUR_PATH`, then the config file `~/.kiro/crew/pack-watcher.json` with `{"clawbackHourPath": "<path>"}`, which the owner creates as an install step; the `clawbackHourPath` setting in `app.json` is informational), the fixed 90-day threshold in the MCP server, the Link_Check with its network permission and the Link_User_Agent, the REDIRECT result and the Location column, `verify:install` with its PASS and FAIL output and what to do on FAIL, and that `minKiroCrewVersion` is unfilled with the steps to fill it (including the fallback of filling it before install if Crew rejects the placeholder).
     - Do not claim that `check_deadlines` makes network calls.
     - Add these README limits for the Link_Check: Node `fetch` joins repeated Location headers into one value, and it normalizes URL text without adding a query or fragment.
     - Add this README limit for runs: the in-process run lock is enough for a weekly run, and it does not protect against two separate processes.
@@ -300,17 +319,19 @@ Choices about test tasks and owner tasks:
     { "id": 12, "tasks": ["6.7"] },
     { "id": 13, "tasks": ["6.8"] },
     { "id": 14, "tasks": ["6.9"] },
-    { "id": 15, "tasks": ["6.4"] },
-    { "id": 16, "tasks": ["6.5"] },
-    { "id": 17, "tasks": ["6.6"] },
-    { "id": 18, "tasks": ["7.1"] },
-    { "id": 19, "tasks": ["7.2"] },
-    { "id": 20, "tasks": ["8.1"] },
-    { "id": 21, "tasks": ["8.2"] },
-    { "id": 22, "tasks": ["8.3"] },
-    { "id": 23, "tasks": ["9.1"] },
-    { "id": 24, "tasks": ["9.2"] },
-    { "id": 25, "tasks": ["9.3", "9.4"] }
+    { "id": 15, "tasks": ["6.10"] },
+    { "id": 16, "tasks": ["6.11"] },
+    { "id": 17, "tasks": ["6.4"] },
+    { "id": 18, "tasks": ["6.5"] },
+    { "id": 19, "tasks": ["6.6"] },
+    { "id": 20, "tasks": ["7.1"] },
+    { "id": 21, "tasks": ["7.2"] },
+    { "id": 22, "tasks": ["8.1"] },
+    { "id": 23, "tasks": ["8.2"] },
+    { "id": 24, "tasks": ["8.3"] },
+    { "id": 25, "tasks": ["9.1"] },
+    { "id": 26, "tasks": ["9.2"] },
+    { "id": 27, "tasks": ["9.3", "9.4"] }
   ]
 }
 ```

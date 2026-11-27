@@ -9,7 +9,7 @@ export type RunFailure =
   | { kind: "tool-unavailable" }
   | { kind: "tool-error"; message: string }
   | { kind: "empty-output" }
-  | { kind: "checkout-not-configured" }
+  | { kind: "checkout-not-configured"; configFile?: string; problem?: string }
   | { kind: "checkout-not-found"; path: string }
   | { kind: "permission-denied"; message: string };
 
@@ -214,8 +214,16 @@ function failureText(input: FreshnessInput): string {
       return ["check_deadlines returned an error. Its message is:", "", fence(input.message)].join("\n");
     case "empty-output":
       return "check_deadlines returned no text, so no freshness rows are available.";
-    case "checkout-not-configured":
-      return "The setting clawbackHourPath is not set. Set it to the local clawback-hour checkout. The check_deadlines call and the link check were skipped.";
+    case "checkout-not-configured": {
+      if (input.configFile === undefined) {
+        return "The setting clawbackHourPath is not set. Set it to the local clawback-hour checkout. The check_deadlines call and the link check were skipped.";
+      }
+      const problem =
+        input.problem === undefined
+          ? ""
+          : ` The config file ${codeSpan(displayText(input.configFile))} was found but not used: ${inlineText(input.problem)}.`;
+      return `The clawback-hour checkout path is not configured. Set the environment variable CLAWBACK_HOUR_PATH, or create the config file ${codeSpan(displayText(input.configFile))} containing {"clawbackHourPath": "<path>"}.${problem} The check_deadlines call and the link check were skipped.`;
+    }
     case "checkout-not-found":
       return `The setting clawbackHourPath points to ${codeSpan(displayText(input.path))}, which does not exist or is not a directory. The check_deadlines call and the link check were skipped.`;
     case "permission-denied":

@@ -1,5 +1,4 @@
 node_modules/
-dist/
 coverage/
 *.log
 *.tsbuildinfo
@@ -7,4 +6,5 @@ coverage/
 .env.*
 .DS_Store
 Thumbs.db
-*-out.txt
+*-out.txttest-out.txt
+tc-out.txt

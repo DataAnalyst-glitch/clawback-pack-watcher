@@ -1,6 +1,7 @@
 import { promises as fs } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { CHECKOUT_ENV_VAR, resolveCheckoutPath } from "../src/config/checkoutPath";
 import { realHttpLayer, type HttpLayer } from "../src/links/httpLayer";
 import { checkLinks } from "../src/links/linkChecker";
 import type { LinkCheckOutcome, PackReadResult } from "../src/links/types";
@@ -45,6 +46,8 @@ export class PermissionDeniedError extends Error {
 export interface RunDeps {
   /** Value of the `clawbackHourPath` setting. */
   checkoutPath: string | undefined;
+  /** Set when no path was resolved: the config file consulted and any problem with it. */
+  checkoutConfig?: { configFile: string; problem?: string };
   /** Absolute path of the Report_Directory. The only place this module writes. */
   reportsDir: string;
   crew: CrewReporter;
@@ -209,8 +212,18 @@ export async function runOnce(deps: RunDeps): Promise<RunResult> {
     const checkoutPath = deps.checkoutPath;
 
     if (checkoutPath === undefined || checkoutPath.trim() === "") {
-      freshness = { kind: "checkout-not-configured" };
-      links = emptyLinks("failed: checkout path not configured");
+      const cfg = deps.checkoutConfig;
+      freshness = {
+        kind: "checkout-not-configured",
+        ...(cfg === undefined ? {} : { configFile: cfg.configFile }),
+        ...(cfg?.problem === undefined ? {} : { problem: cfg.problem }),
+      };
+      links = emptyLinks(
+        "failed: checkout path not configured",
+        cfg === undefined
+          ? undefined
+          : `Set ${CHECKOUT_ENV_VAR} or create ${cfg.configFile}${cfg.problem === undefined ? "" : ` (${cfg.problem})`}`,
+      );
     } else if (!(await isDirectory(checkoutPath))) {
       freshness = { kind: "checkout-not-found", path: checkoutPath };
       links = emptyLinks("failed: checkout path not found", checkoutPath);
@@ -271,8 +284,17 @@ const consoleReporter: CrewReporter = {
 
 const here = fileURLToPath(import.meta.url);
 if (process.argv[1] !== undefined && path.resolve(process.argv[1]) === here) {
+  const resolved = await resolveCheckoutPath();
   const result = await runOnce({
-    checkoutPath: process.env.CLAWBACK_HOUR_PATH,
+    checkoutPath: resolved.configured ? resolved.path : undefined,
+    ...(resolved.configured
+      ? {}
+      : {
+          checkoutConfig: {
+            configFile: resolved.configFile,
+            ...(resolved.problem === undefined ? {} : { problem: resolved.problem }),
+          },
+        }),
     reportsDir: path.resolve(path.dirname(here), "..", "reports"),
     crew: consoleReporter,
   });
