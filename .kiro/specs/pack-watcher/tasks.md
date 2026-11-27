@@ -15,20 +15,20 @@ Choices about test tasks and owner tasks:
 
 ## Tasks
 
-- [ ] 1. Parser and report core, with tests
-  - [ ] 1.1 Scaffold the project
+- [x] 1. Parser and report core, with tests
+  - [x] 1.1 Scaffold the project
     - Create `package.json` (scripts `test` as `vitest --run`), `tsconfig.json`, Vitest config, `.gitignore`, and install `typescript`, `tsx`, `vitest`, `fast-check` as dev dependencies. Commit a lockfile so `npm ci` works.
     - Create `src/`, `scripts/`, `reports/` (with a `.gitkeep`) and `tests/` folders. Use `node:path` APIs for every path so it works on Windows.
     - _Requirements: 12.3, 13.1, 13.11, 14.1, 14.3_
 
-  - [ ] 1.2 Define shared types, the output parser and the output printer
+  - [x] 1.2 Define shared types, the output parser and the output printer
     - Create `src/parser/types.ts`, `src/links/types.ts` and `src/report/types.ts` with the data models from the design (ReportRow, ParsedOutput, PackInvalidResult, ParseFailure, UniqueUrl, LinkResult, HttpOutcome, LinkCheckRow, LinkCheckOutcome, RunSummary).
     - Implement `src/parser/outputParser.ts` per the grammar: detect `check_deadlines: E-PACK-INVALID` first, take status exactly as written, check row count against Y and STALE count against X, identify the first offending line. Accept a trailing newline.
     - Implement `src/parser/outputPrinter.ts` to render a ParsedOutput in the same line forms.
     - Add example tests: one header line, one Source_Line per kind, one unreadable-date line, one Summary line, one `E-PACK-INVALID` text.
     - _Requirements: 6.1, 6.2, 6.3, 6.4, 6.5, 6.6, 6.7, 6.8, 6.9, 6.10, 13.12_
 
-  - [ ] 1.3 Write the parser property tests (theme a: parser)
+  - [x] 1.3 Write the parser property tests (theme a: parser)
     - In `tests/parser.property.test.ts`, with fast-check and at least 100 runs per property, tag each test `Feature: pack-watcher, Property N: ...`.
     - **Property 1: Row count matches the Summary's Y**
     - **Property 3: Unreadable Source_Line always yields STALE/unreadable**
@@ -39,7 +39,7 @@ Choices about test tasks and owner tasks:
     - **Property 8: Parsing is idempotent**
     - **Validates: Requirements 6.1, 6.3, 6.6, 6.7, 6.8, 6.9, 6.10, 6.11, 13.2, 13.4, 13.5, 13.6, 13.7, 13.8, 13.9, 13.10, 13.11**
 
-  - [ ] 1.4 Implement the report renderer for the Freshness section
+  - [x] 1.4 Implement the report renderer for the Freshness section
     - Create `src/report/reportRenderer.ts` as a pure function from (run date, freshness result, links outcome) to Markdown. Add the heading with the Run_Date, the Freshness_Status and Links_Status lines, the X-of-Y summary, one table row per Report_Row in tool order (kind, id, asOf, days old, status), `unreadable` and `n/a` for unreadable rows, and the sentence that staleness comes from `check_deadlines` with a 90-day threshold fixed in the MCP server. Never compute age or status.
     - Render each Freshness failure status from the design's Error Handling table (tool unavailable, pack invalid, tool error, empty output, malformed output, no sources found, checkout path failures, permission denied) with its message.
     - Leave the Links section as a call to a function that task 2.4 fills in. Keep the generation timestamp on its own line so the body is otherwise deterministic.
@@ -47,7 +47,7 @@ Choices about test tasks and owner tasks:
     - Add example tests for each failure row of the table.
     - _Requirements: 2.8, 4.3, 4.4, 7.1, 7.2, 7.3, 7.4, 7.5, 8.3, 8.4, 8.5, 8.6, 8.9, 8.10, 9.1, 9.2, 9.3, 9.4, 9.5, 9.6_
 
-  - [ ] 1.5 Write the "status copied from the tool" property tests (theme b: fresh/STALE never recomputed)
+  - [x] 1.5 Write the "status copied from the tool" property tests (theme b: fresh/STALE never recomputed)
     - In `tests/freshness.property.test.ts`, generate lines whose stated status contradicts what a 90-day rule would give, and check that the parser and the renderer keep the stated status.
     - **Property 2: Readable Source_Line fields are preserved as-is**
     - **Property 9: Freshness rendering is a faithful, order-preserving projection**

@@ -17,3 +17,5 @@ Rules:
 - Append only. Never edit, reorder, or delete lines that already exist in the journal.
 - Use `fs_append` to add the line. Do not rewrite the file.
 - Keep each entry to one line.
+- Get the date by running `(Get-Date).ToString('yyyy-MM-dd')` before writing a journal line. Never guess the date.
+- If the exact model name is unknown, write `Auto` in the Model field.
