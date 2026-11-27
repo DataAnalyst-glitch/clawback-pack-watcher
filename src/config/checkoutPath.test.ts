@@ -37,6 +37,28 @@ describe("resolveCheckoutPath", () => {
     expect(r).toEqual({ configured: true, path: "/from/file", source: "file" });
   });
 
+  it("order: env, then Crew app config, then the file, then not configured", async () => {
+    const readFile = files({ [FILE]: '{"clawbackHourPath":"/from/file"}' });
+    const crewConfigPath = "/from/crew";
+    expect(
+      await resolveCheckoutPath({ env: { CLAWBACK_HOUR_PATH: "/from/env" }, crewConfigPath, homeDir: HOME, readFile }),
+    ).toEqual({ configured: true, path: "/from/env", source: "env" });
+    expect(await resolveCheckoutPath({ env: {}, crewConfigPath, homeDir: HOME, readFile })).toEqual({
+      configured: true,
+      path: "/from/crew",
+      source: "crew-config",
+    });
+    expect(await resolveCheckoutPath({ env: {}, crewConfigPath: "  ", homeDir: HOME, readFile })).toEqual({
+      configured: true,
+      path: "/from/file",
+      source: "file",
+    });
+    expect(await resolveCheckoutPath({ env: {}, homeDir: HOME, readFile: files({}) })).toEqual({
+      configured: false,
+      configFile: FILE,
+    });
+  });
+
   it("file only", async () => {
     const r = await resolveCheckoutPath({
       env: {},

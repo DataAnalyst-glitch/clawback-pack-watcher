@@ -15,9 +15,28 @@ export const PACK_FILE_SEGMENTS = ["packages", "packs", "in.json"] as const;
 
 export type ReadText = (filePath: string) => Promise<string>;
 
+/** Default `packFile` setting, relative to the checkout. */
+export const DEFAULT_PACK_FILE = PACK_FILE_SEGMENTS.join("/");
+
+/**
+ * True when `packFile` is a relative path that stays inside the checkout. Rejects an empty
+ * value, a drive letter, a UNC or leading separator, a `..` segment, a NUL character, and
+ * anything that resolves outside the checkout. The string checks run before any file access.
+ */
+export function isPackFileAllowed(packFile: string, checkoutPath: string): boolean {
+  if (packFile.trim() === "" || packFile.includes("\0")) return false;
+  if (/^[A-Za-z]:/.test(packFile) || /^[\\/]/.test(packFile)) return false;
+  const segments = packFile.split(/[\\/]+/);
+  if (segments.includes("..")) return false;
+  const root = path.resolve(checkoutPath);
+  const resolved = path.resolve(root, ...segments);
+  const rel = path.relative(root, resolved);
+  return rel !== "" && !rel.startsWith("..") && !path.isAbsolute(rel);
+}
+
 /** Builds the Pack_File path from the Checkout_Path with node:path. */
-export function packFilePath(checkoutPath: string): string {
-  return path.join(checkoutPath, ...PACK_FILE_SEGMENTS);
+export function packFilePath(checkoutPath: string, packFile: string = DEFAULT_PACK_FILE): string {
+  return path.join(checkoutPath, ...packFile.split(/[\\/]+/).filter((s) => s !== ""));
 }
 
 const readUtf8: ReadText = (filePath) => readFile(filePath, { encoding: "utf8", flag: "r" });
@@ -70,8 +89,9 @@ export function collectPackSources(pack: unknown): PackSourceRef[] {
 export async function readPackSources(
   checkoutPath: string,
   readText: ReadText = readUtf8,
+  packFile: string = DEFAULT_PACK_FILE,
 ): Promise<PackReadResult> {
-  const filePath = packFilePath(checkoutPath);
+  const filePath = packFilePath(checkoutPath, packFile);
 
   let text: string;
   try {

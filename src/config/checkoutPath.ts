@@ -5,7 +5,7 @@ import path from "node:path";
 export const CHECKOUT_ENV_VAR = "CLAWBACK_HOUR_PATH";
 
 export type CheckoutPathResolution =
-  | { configured: true; path: string; source: "env" | "file" }
+  | { configured: true; path: string; source: "env" | "crew-config" | "file" }
   | {
       configured: false;
       /** Full path of the Checkout_Config_File that was consulted. */
@@ -16,6 +16,8 @@ export type CheckoutPathResolution =
 
 export interface ResolveCheckoutDeps {
   env?: Record<string, string | undefined>;
+  /** `clawbackHourPath` from the Crew app config, when the Gateway returned one. Tried after env. */
+  crewConfigPath?: string;
   /** Home directory. Defaults to os.homedir(), never the cwd. */
   homeDir?: string;
   readFile?: (file: string) => Promise<string>;
@@ -27,7 +29,8 @@ export function checkoutConfigFile(homeDir: string): string {
 }
 
 /**
- * Resolves the Checkout_Path: env CLAWBACK_HOUR_PATH (non-empty), then the config file,
+ * Resolves the Checkout_Path: env CLAWBACK_HOUR_PATH (non-empty), then the Crew app config
+ * value, then the config file,
  * else not configured. Never throws.
  */
 export async function resolveCheckoutPath(deps: ResolveCheckoutDeps = {}): Promise<CheckoutPathResolution> {
@@ -35,6 +38,10 @@ export async function resolveCheckoutPath(deps: ResolveCheckoutDeps = {}): Promi
   const fromEnv = env[CHECKOUT_ENV_VAR];
   if (fromEnv !== undefined && fromEnv !== "") {
     return { configured: true, path: fromEnv, source: "env" };
+  }
+
+  if (deps.crewConfigPath !== undefined && deps.crewConfigPath.trim() !== "") {
+    return { configured: true, path: deps.crewConfigPath, source: "crew-config" };
   }
 
   const configFile = checkoutConfigFile(deps.homeDir ?? os.homedir());

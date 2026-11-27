@@ -1,4 +1,4 @@
-# Implementation Plan: Pack Watcher
+﻿# Implementation Plan: Pack Watcher
 
 ## Overview
 
@@ -196,7 +196,8 @@ Choices about test tasks and owner tasks:
     - (e) Settings to agent: resolved by task 6.11. Crew passes no app settings to agents, so `scripts/run.ts` reads the Checkout_Path from env `CLAWBACK_HOUR_PATH`, then from `%USERPROFILE%\.kiro\crew\pack-watcher.json`. Confirm only that the owner created that file and that the scheduled run can read it.
     - (f) Agent tool name: the tool name `shell` in `agents/pack-watcher-agent.json` is unverified. Confirm the agent can run `node "$HOME/.kiro/crew/apps/clawback-pack-watcher/dist/run.mjs"` through it.
     - (g) Install check: confirm `$HOME` expands in the agent's shell on Windows. If it does not, the owner supplies the expanded path and it replaces `$HOME` in `skills/pack-watcher-run/SKILL.md` and `agents/pack-watcher-agent.json`. Also confirm the installed copy under `~/.kiro/crew/apps/clawback-pack-watcher/` includes `dist/run.mjs` and `assets/`.
-    - Report back: the host time zone; the decision on 3.2; that the config file exists and the run read it; whether `shell` works.
+    - (h) Alerts (tasks 7.3, 7.4): confirm that the final message of the cron agent starts with the `[alert]` line and that it appears in the dashboard bell. The Gateway secret exchange is optional (no `.app_secret` was found on 28 Nov), so a missing secret is not a failure.
+    - Report back: the host time zone; the decision on 3.2; that the config file exists and the run read it; whether `shell` works; whether the final-message alert showed in the dashboard bell.
     - _Requirements: 1.7, 3.1, 3.2, 8.2_
 
   - [x] 6.7 App icon
@@ -255,9 +256,36 @@ Choices about test tasks and owner tasks:
     - Report back: the full PASS or FAIL output, especially whether the sandbox can read `packages/packs/in.json`.
     - _Requirements: 16.11, 22.2, 22.4, 22.5_
 
+  - [x] 7.3 Crew-native settings and alerts
+    - Reason: owner decision D and notifications (28 Nov). Settings come from the Crew app config; an alert goes to the dashboard when a run needs attention. Confirmed facts and sources are in `design.md`, section "Crew-native settings and alerts". Do not use git.
+    - (1) `app.json`: add `setup.configSchema` (JSON Schema) with `clawbackHourPath` (string), `packFile` (string, default `packages/packs/in.json`, relative to the checkout) and `country` (string, default `IN`). Thread `packFile` into the code that builds the Pack_File path, and `country` into the `check_deadlines` input and the report label (it influences nothing else; the parser reads the country from the header). With defaults, behaviour stays identical. Reject a `packFile` that is absolute (drive letter, UNC, leading separator) or contains `..`, or resolves outside the checkout, with Links_Status `failed: pack file path not allowed` and the value; Freshness is still written.
+    - (2) Create `src/gateway/gatewayClient.ts` with an injected HTTP function: base URL `http://localhost:<KIROCREW_PORT or 5476>`; secret from `KIROCREW_PROXY_SECRET` when `KIROCREW_APP_NAME` is `clawback-pack-watcher`, else `<KIROCREW_HOME or os.homedir()/.kiro/crew>/apps/clawback-pack-watcher/.app_secret`; `POST /api/apps/clawback-pack-watcher/token` with `X-App-Secret`, read `{"token"}`; later calls send `Cookie: mc_token_<port>=<token>` (cookie format confirmed in `client.py` `_auth_cookie_name` and `_cookie_headers`); `GET /api/apps/clawback-pack-watcher/config`, accepting the object itself or `{config: {...}}`, ignoring any other shape and non-string values; `POST /api/send-message` with `{"text": ...}`. Timeout 5 s per call. Every error returns "unavailable" plus one console line and never throws into the run.
+    - (3) Checkout path order becomes: env `CLAWBACK_HOUR_PATH`, then Crew app config `clawbackHourPath`, then `~/.kiro/crew/pack-watcher.json`, then the failed report whose message names all three sources. `packFile` and `country` come from the Crew app config, then the defaults.
+    - (4) After the report is written, send one notification only when any source is STALE, any link is BROKEN, UNREACHABLE or REDIRECT, or either status begins with `failed:`. Text: `Pack Watcher <Run_Date>: <a> STALE, <b> BROKEN, <c> UNREACHABLE, <d> REDIRECT. Report: reports/<file name>`, plus a failed-section suffix when needed; one line, under 500 characters, no URL, Location_Value, secret or token. No notification when everything is fine. A failed call must not change the run or the Report.
+    - (5) Tests with a fake HTTP client only (never the real home or network): config read in both shapes and a bad shape, token exchange, cookie header, notification sent and not sent, text length and content, every error path (gateway down, 401, timeout, bad JSON, secret missing, exchange fails), checkout order across all three sources, `packFile` traversal and absolute rejection, defaults unchanged.
+    - (6) Run `npm run build` (rebuild `dist/run.mjs`), `npm test` and `npm run typecheck`. Append the journal line as `.kiro/steering/journal.md` describes. Update the README sections of task 8.1 only if they already exist; otherwise task 8.1 covers them.
+    - (7) OWNER note for task 6.6: after install, confirm that the final-message alert (task 7.4) appears in the dashboard bell. The secret exchange is optional.
+    - _Requirements: 2.9, 3.7, 3.8, 3.9, 3.10, 4.1, 4.3, 4.9, 4.10, 4.11, 4.12, 4.13, 5.1, 10.2, 16.1, 16.15_
+
+  - [x] 7.4 Alert through the agent's final message
+    - Reason: the Crew run of 28 Nov 03:53 logged "[gateway] app secret not found" and no `.app_secret` exists under `~/.kiro/crew` for this app (owner checked), so a cron script cannot call the Crew API. The cron agent's final message already appears in the dashboard bell. Do not use git.
+    - (1) `scripts/run.ts` always prints exactly one stdout line starting `[alert] `, with the same text that `src/gateway/notification.ts` builds (counts and report name) when anything is STALE, BROKEN, UNREACHABLE or REDIRECT or a section failed, and `[alert] all clear: <report name>` otherwise. The line has no newline inside and no URL or secret. It is printed whether or not the report write or the API works; if the report could not be written, it says so instead of a name (`[alert] run failed: report not written`). Keep the API notification as an optional path that is skipped quietly (no console error line) when no secret exists.
+    - (2) `skills/pack-watcher-run/SKILL.md` and `agents/pack-watcher-agent.json`: the final message must start with the `[alert]` line copied word for word from the script's stdout, then one short sentence. Never reword the counts. If no `[alert]` line appears, say the run produced no alert line and quote the last stdout line.
+    - (3) Tests: the needs-attention line, the all-clear line, the failed-run line, exactly one stdout line, the quiet skip without a secret, and that the skill and agent text require the verbatim copy.
+    - (4) Run `npm run build` (rebuild `dist/run.mjs`), `npm test` and `npm run typecheck`. Append the journal line as `.kiro/steering/journal.md` describes.
+    - _Requirements: 3.7, 3.8, 3.9, 3.10, 3.11, 3.12, 3.13, 3.14_
+  - [x] 7.5 Reports survive app updates
+    - Reason: owner fact, 28 Nov 04:31. After a Crew Sync the 03:53 report `2026-11-28-pack-watch-2.md` in `~/.kiro/crew/apps/clawback-pack-watcher/reports` was gone and a new `-2` was written at 04:28; only the report committed in the repo survived. Sync replaces the installed folder. Do not use git.
+    - (1) Code: write Reports to `<os.homedir()>/.kiro/crew/pack-watcher/reports/` (the Report_Directory), never to the cwd, the app folder, or the repository `reports/` (keep the committed `.gitkeep`). Make the home directory injectable in `scripts/run.ts` and `src/report/reportWriter.ts`. Create the folder recursively when missing. Keep the exclusive-create and `-<n>` (`-2`, `-3`) naming. Show `~/.kiro/crew/pack-watcher/reports/<file name>` in the `[alert]` line, the notification text and the Report text.
+    - (2) Guard and agent: extend `scripts/guard/readOnlyGuard.ts` with `isInsideReportDirectory(path, home)` so the hook allows writes inside that folder and blocks every other path outside the Workspace_Root. Update `skills/pack-watcher-run/SKILL.md` and `agents/pack-watcher-agent.json` to name that folder as the only write target outside the repository.
+    - (3) Alert line: confirm the existing line `[alert] run skipped: a previous run is still in progress` is printed once for a skipped run, with no Report written.
+    - (4) Tests (injected temporary home, never the real home): the Report path is under the injected home; the folder is created when missing; a second and third run on the same day give `-2` and `-3` and leave earlier files unchanged; nothing is written to the cwd, the app folder or the repository `reports/`; the guard allows only that folder (and the workspace) and blocks a sibling folder and `..` escapes; the skipped-run alert line. Update every existing test that reads reports from the app folder or the repository `reports/` (for example in `tests/`, `scripts/run.test.ts`, `src/report/reportWriter.test.ts`, `scripts/guard/readOnlyGuard.test.ts`, the cwd-independence test of task 6.10).
+    - (5) Run `npm run build` (rebuild `dist/run.mjs`), `npm test` and `npm run typecheck`. Append the journal line as `.kiro/steering/journal.md` describes.
+    - _Requirements: 3.8, 3.15, 8.1, 8.2, 8.7, 8.8, 8.11, 10.1, 11.16_
+
 - [ ] 8. README write-up
   - [~] 8.1 Write the README sections
-    - Extend `README.md` (keep the badge at the top) with: install steps, the schedule (Monday 09:00 local time of the computer running Crew, cron `0 9 * * 1`, and why: Crew treats `cron_expr` as the computer's local time), the `reports/` directory, the Checkout_Path resolution (env `CLAWBACK_HOUR_PATH`, then the config file `~/.kiro/crew/pack-watcher.json` with `{"clawbackHourPath": "<path>"}`, which the owner creates as an install step; the `clawbackHourPath` setting in `app.json` is informational), the fixed 90-day threshold in the MCP server, the Link_Check with its network permission and the Link_User_Agent, the REDIRECT result and the Location column, `verify:install` with its PASS and FAIL output and what to do on FAIL, and that `minKiroCrewVersion` is unfilled with the steps to fill it (including the fallback of filling it before install if Crew rejects the placeholder).
+    - Extend `README.md` (keep the badge at the top) with: install steps, the schedule (Monday 09:00 local time of the computer running Crew, cron `0 9 * * 1`, and why: Crew treats `cron_expr` as the computer's local time), the Report_Directory `~/.kiro/crew/pack-watcher/reports/` (outside the app folder, so a Crew Sync keeps it; the repository `reports/` holds only `.gitkeep`), the Checkout_Path resolution (env `CLAWBACK_HOUR_PATH`, then the config file `~/.kiro/crew/pack-watcher.json` with `{"clawbackHourPath": "<path>"}`, which the owner creates as an install step; the `clawbackHourPath` setting in `app.json` is informational), the fixed 90-day threshold in the MCP server, the Link_Check with its network permission and the Link_User_Agent, the REDIRECT result and the Location column, `verify:install` with its PASS and FAIL output and what to do on FAIL, and that `minKiroCrewVersion` is unfilled with the steps to fill it (including the fallback of filling it before install if Crew rejects the placeholder).
     - Do not claim that `check_deadlines` makes network calls.
     - Add these README limits for the Link_Check: Node `fetch` joins repeated Location headers into one value, and it normalizes URL text without adding a query or fragment.
     - Add this README limit for runs: the in-process run lock is enough for a weekly run, and it does not protect against two separate processes.
@@ -265,7 +293,7 @@ Choices about test tasks and owner tasks:
 
   - [~] 8.2 OWNER: First real run
     - The owner waits for the first scheduled Monday run (or triggers one in Crew if the owner's Crew offers that) and looks at the result.
-    - Report back: the file name in `reports/`; the Freshness_Status and Links_Status; the Run_Date; the time the job actually fired compared with 09:00 on the host clock; the finished or failed state shown in the agent session output; any REDIRECT, BROKEN or UNREACHABLE rows.
+    - Report back: the file name in `~/.kiro/crew/pack-watcher/reports/`; the Freshness_Status and Links_Status; the Run_Date; the time the job actually fired compared with 09:00 on the host clock; the finished or failed state shown in the agent session output; any REDIRECT, BROKEN or UNREACHABLE rows.
     - _Requirements: 3.3, 3.6, 8.1, 8.2, 8.10, 20.6_
 
   - [~] 8.3 Checkpoint - Ensure all tests pass
@@ -296,6 +324,7 @@ Choices about test tasks and owner tasks:
 - Tasks marked with `*` are optional and can be skipped. Only the Freshness board sub-tasks carry `*`, by the user's request. Test tasks are not optional.
 - Each task references specific requirements for traceability.
 - Property tests validate universal properties. Example tests validate specific cases and the Error Handling table.
+- Task 7.3 (Crew-native settings and alerts) is a required task added by owner decision D. Its owner check is item (h) of task 6.6.
 - OWNER tasks (6.4, 6.5, 6.6, 7.2, 8.2, 9.4) must not be run by an agent. They appear in the dependency graph only to fix their order.
 - The schedule fix (6.9) edits `requirements.md` and `design.md` for the local-time schedule (Requirement 3.2).
 
@@ -326,12 +355,15 @@ Choices about test tasks and owner tasks:
     { "id": 19, "tasks": ["6.6"] },
     { "id": 20, "tasks": ["7.1"] },
     { "id": 21, "tasks": ["7.2"] },
-    { "id": 22, "tasks": ["8.1"] },
-    { "id": 23, "tasks": ["8.2"] },
-    { "id": 24, "tasks": ["8.3"] },
-    { "id": 25, "tasks": ["9.1"] },
-    { "id": 26, "tasks": ["9.2"] },
-    { "id": 27, "tasks": ["9.3", "9.4"] }
+    { "id": 22, "tasks": ["7.3"] },
+    { "id": 23, "tasks": ["7.4"] },
+    { "id": 24, "tasks": ["7.5"] },
+    { "id": 25, "tasks": ["8.1"] },
+    { "id": 26, "tasks": ["8.2"] },
+    { "id": 27, "tasks": ["8.3"] },
+    { "id": 28, "tasks": ["9.1"] },
+    { "id": 29, "tasks": ["9.2"] },
+    { "id": 30, "tasks": ["9.3", "9.4"] }
   ]
 }
 ```

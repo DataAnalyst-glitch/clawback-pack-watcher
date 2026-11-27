@@ -3,7 +3,7 @@ import { spawnSync } from "node:child_process";
 import os from "node:os";
 import path from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
-import { BLOCK_SENTENCE, WORKSPACE_ROOT, evaluate, isInsideWorkspaceRoot } from "./readOnlyGuard";
+import { BLOCK_SENTENCE, WORKSPACE_ROOT, evaluate, isInsideReportDirectory, isInsideWorkspaceRoot, reportDirectoryOf } from "./readOnlyGuard";
 
 const input = (tool: string, toolInput: Record<string, unknown>) =>
   JSON.stringify({ tool_name: tool, tool_input: toolInput });
@@ -70,12 +70,23 @@ describe("evaluate", () => {
 });
 
 describe("script process", () => {
+  // The child resolves os.homedir() from USERPROFILE, so a temporary home keeps the real one out of the test.
+  const fakeHome = mkdtempSync(path.join(os.tmpdir(), "guard-home-"));
+  afterAll(() => rmSync(fakeHome, { recursive: true, force: true }));
   const run = (stdin: string) =>
     spawnSync("node", ["--import", "tsx", "scripts/guard/readOnlyGuard.ts"], {
       cwd: WORKSPACE_ROOT,
       input: stdin,
       encoding: "utf8",
+      env: { ...process.env, USERPROFILE: fakeHome, HOME: fakeHome },
     });
+
+  it("allows the Report_Directory of the injected home and blocks a sibling", () => {
+    const inside = path.join(reportDirectoryOf(fakeHome), "2026-03-02-pack-watch.md");
+    expect(run(input("fs_write", { path: inside })).status).toBe(0);
+    const sibling = path.join(fakeHome, ".kiro", "crew", "pack-watcher", "reports-old", "x.md");
+    expect(run(input("fs_write", { path: sibling })).status).toBe(2);
+  });
 
   it("exits 0 with empty stdout on allow", () => {
     const r = run(input("fs_write", { path: "docs/x.md" }));
@@ -89,5 +100,49 @@ describe("script process", () => {
     expect(r.stderr).toContain(BLOCK_SENTENCE);
     expect(r.stderr).toContain(WORKSPACE_ROOT);
     expect(r.stderr.toLowerCase()).toContain("users/admin/documents/clawback-hour/x.md");
+  });
+});
+
+describe("Report_Directory (injected home)", () => {
+  const home = mkdtempSync(path.join(os.tmpdir(), "guard-rd-"));
+  const dirPath = reportDirectoryOf(home);
+  afterAll(() => rmSync(home, { recursive: true, force: true }));
+  const w = (p: string) => evaluate(input("fs_write", { path: p }), WORKSPACE_ROOT, home).code;
+
+  it("allows files inside the folder, even when it does not exist yet", () => {
+    expect(isInsideReportDirectory(path.join(dirPath, "a.md"), home)).toBe(true);
+    expect(w(path.join(dirPath, "a.md"))).toBe(0);
+    expect(w(dirPath.replace(/\\/g, "/") + "/sub/b.md")).toBe(0);
+  });
+
+  it("still allows the workspace", () => {
+    expect(w("docs/x.md")).toBe(0);
+  });
+
+  it.each([
+    ["sibling folder", (d: string) => d + "-old\\x.md"],
+    ["parent folder", (d: string) => path.join(path.dirname(d), "x.md")],
+    ["`..` escape", (d: string) => path.join(d, "..", "x.md")],
+    ["`..` escape past the home", (d: string) => path.join(d, "..", "..", "..", "..", "..", "x.md")],
+    ["UNC prefix", () => "\\\\server\\share\\x.md"],
+    ["extended-length prefix", (d: string) => "\\\\?\\" + path.join(d, "x.md")],
+    ["alternate data stream", (d: string) => path.join(d, "x.md") + ":evil"],
+  ])("blocks %s", (_n, make) => {
+    expect(w(make(dirPath))).toBe(2);
+  });
+
+  it("blocks a real-home report path when the injected home differs", () => {
+    expect(w(path.join(reportDirectoryOf(os.homedir()), "x.md"))).toBe(2);
+  });
+
+  it("blocks a junction inside the folder that points outside it", () => {
+    const outside = mkdtempSync(path.join(os.tmpdir(), "guard-out-"));
+    try {
+      mkdirSync(dirPath, { recursive: true });
+      symlinkSync(outside, path.join(dirPath, "link"), "junction");
+      expect(w(path.join(dirPath, "link", "x.md"))).toBe(2);
+    } finally {
+      rmSync(outside, { recursive: true, force: true });
+    }
   });
 });

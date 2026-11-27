@@ -2,7 +2,7 @@ import { describe, it, expect, beforeEach, afterEach } from "vitest";
 import { mkdtempSync, rmSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { selectReportFilename, writeReport } from "./reportWriter";
+import { displayReportPath, reportDirectory, selectReportFilename, writeReport } from "./reportWriter";
 
 let dir: string;
 beforeEach(() => {
@@ -74,5 +74,24 @@ describe("writeReport", () => {
     const r = await writeReport(dir, "../evil", "x");
     expect(r.ok).toBe(false);
     expect(readdirSync(dir)).toEqual([]);
+  });
+});
+
+describe("reportDirectory (injected home)", () => {
+  it("is <home>/.kiro/crew/pack-watcher/reports", () => {
+    expect(reportDirectory(dir)).toBe(path.join(dir, ".kiro", "crew", "pack-watcher", "reports"));
+    expect(displayReportPath("a.md")).toBe("~/.kiro/crew/pack-watcher/reports/a.md");
+  });
+  it("writeReport creates the missing parent folders recursively", async () => {
+    const target = reportDirectory(dir);
+    const r = await writeReport(target, "2025-01-06", "x");
+    expect(r).toMatchObject({ ok: true, fileName: "2025-01-06-pack-watch.md" });
+    expect(readdirSync(target)).toEqual(["2025-01-06-pack-watch.md"]);
+  });
+  it("passes the chosen file name to a content function", async () => {
+    await writeReport(dir, "2025-01-06", "first");
+    const r = await writeReport(dir, "2025-01-06", (n) => `name=${n}`);
+    expect(r.ok).toBe(true);
+    expect(readFileSync(path.join(dir, "2025-01-06-pack-watch-2.md"), "utf8")).toBe("name=2025-01-06-pack-watch-2.md");
   });
 });

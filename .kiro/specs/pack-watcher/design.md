@@ -1,8 +1,8 @@
-# Design Document
+﻿# Design Document
 
 ## Overview
 
-Pack Watcher is a Kiro Crew app. Each Monday at 09:00 local time of the computer running Crew, it runs a freshness check and a link check against the India pack, and writes one dated Markdown report to `reports/`. It is read-only toward the pack: it calls one MCP tool (`check_deadlines`) and sends read-only GET requests to URLs already present in the pack file. It never recomputes staleness and never follows redirects.
+Pack Watcher is a Kiro Crew app. Each Monday at 09:00 local time of the computer running Crew, it runs a freshness check and a link check against the India pack, and writes one dated Markdown report to `~/.kiro/crew/pack-watcher/reports/` (outside the installed app folder, so a Crew Sync keeps it). It is read-only toward the pack: it calls one MCP tool (`check_deadlines`) and sends read-only GET requests to URLs already present in the pack file. It never recomputes staleness and never follows redirects.
 
 The app is packaged as a standard Crew app (`resources: "gateway"`, `lifecycle: "gateway"`, the default — [Apps overview](https://kiro.dev/docs/crew/apps/)). Its cron job runs an agent that performs the weekly run: start the MCP server, call `check_deadlines`, read the pack file, run the link check, render and write the report, and update the Freshness board's stored state.
 
@@ -37,7 +37,7 @@ The manifest declares `"agents": ["agents/pack-watcher-agent.json"]` and `"skill
 
 **Run lock.** Requirement 3.4 (skip a run if one is in progress) is met by an in-process run lock in `scripts/run.ts`. That is sufficient for a weekly run, which has no concurrent callers; no file or cross-process lock is added.
 
-**Self-contained run (owner fact, first real run, 28 Nov 02:57).** The agent ran `node --import tsx scripts/run.ts` in the cron's own workspace folder `C:\Users\ADMIN\workplace\kirocrew-workspace\cron_b782c1b8` and failed with `ERR_MODULE_NOT_FOUND` (package `tsx`). Crew gives each cron its own workspace folder and copies installed apps to `~/.kiro/crew/apps/{name}/`, so the run cannot rely on the working directory or on this repository's `node_modules`. Design: `esbuild` (an explicit devDependency, `npm run build`) bundles `scripts/run.ts` into `dist/run.mjs` (Node ESM, platform node, all dependencies inlined, with a `createRequire` banner if a bundled CJS dependency needs it). `dist/run.mjs` is committed, as the Crew docs use committed dist builds. The run code resolves `reports/` and every other app file from the script's own location through `import.meta.url`, never from `process.cwd()`, so `reports/` is the installed app folder's `reports/`. The run command is `node "$HOME/.kiro/crew/apps/clawback-pack-watcher/dist/run.mjs"`. The MCP server is unchanged: it still starts with `node --import tsx` in the Checkout_Path and uses the clawback-hour checkout's own dependencies. The guard and the permissions must allow the new command.
+**Self-contained run (owner fact, first real run, 28 Nov 02:57).** The agent ran `node --import tsx scripts/run.ts` in the cron's own workspace folder `C:\Users\ADMIN\workplace\kirocrew-workspace\cron_b782c1b8` and failed with `ERR_MODULE_NOT_FOUND` (package `tsx`). Crew gives each cron its own workspace folder and copies installed apps to `~/.kiro/crew/apps/{name}/`, so the run cannot rely on the working directory or on this repository's `node_modules`. Design: `esbuild` (an explicit devDependency, `npm run build`) bundles `scripts/run.ts` into `dist/run.mjs` (Node ESM, platform node, all dependencies inlined, with a `createRequire` banner if a bundled CJS dependency needs it). `dist/run.mjs` is committed, as the Crew docs use committed dist builds. The run code resolves every other app file from the script's own location through `import.meta.url`, never from `process.cwd()`, so app files come from the installed app folder. Reports are the exception: they go to the Report_Directory under the home directory (see "Report location"). The run command is `node "$HOME/.kiro/crew/apps/clawback-pack-watcher/dist/run.mjs"`. The MCP server is unchanged: it still starts with `node --import tsx` in the Checkout_Path and uses the clawback-hour checkout's own dependencies. The guard and the permissions must allow the new command.
 
 `pack-watcher-agent` is a minimal agent (`agents/pack-watcher-agent.json`) whose only job, on the cron message, is to run `node "$HOME/.kiro/crew/apps/clawback-pack-watcher/dist/run.mjs"` (via the agent's allowed tool surface) or — more simply and avoiding any dependency on what tools an agent may invoke — the agent's prompt instructs it to execute the single documented action needed: start the MCP server as a subprocess with cwd `clawbackHourPath`, call `check_deadlines`, read the pack file, run the link check, and write the report. All of the actual logic (parsing, URL collection, classification, rendering, writing) lives in plain TypeScript modules under `src/`, invoked by `scripts/run.ts`, so the agent step is a thin trigger and the real behavior is unit- and property-testable without a Crew runtime.
 
@@ -53,17 +53,56 @@ Fallback if config proves not to be readable from a UI page at install time: add
 
 Reason: Crew documents no way to pass app settings to a cron agent, so neither the `clawbackHourPath` setting nor an environment variable reaches the run (first Crew run, 28 Nov 03:06: "failed: checkout path not configured").
 
-`scripts/run.ts` resolves the Checkout_Path in this order:
+`scripts/run.ts` resolves the Checkout_Path in this order (owner decision D, 28 Nov, adds the Crew app config as step 2; see "Crew-native settings and alerts"):
 
 1. Environment variable `CLAWBACK_HOUR_PATH`, when set and not an empty string. An empty string falls through to step 2.
-2. The Checkout_Config_File `<os.homedir()>/.kiro/crew/pack-watcher.json`, containing `{"clawbackHourPath": "<path>"}`. It lies outside the installed app folder `~/.kiro/crew/apps/clawback-pack-watcher/`, so Crew's app sync never wipes it. The path comes from `os.homedir()`, never from `process.cwd()`.
-3. Otherwise the run writes the existing "failed: checkout path not configured" Report. The message names both sources (the env var `CLAWBACK_HOUR_PATH` and the full config file path).
+2. The key `clawbackHourPath` of the Crew app config, read from the Gateway. Any Gateway error skips this source.
+3. The Checkout_Config_File `<os.homedir()>/.kiro/crew/pack-watcher.json`, containing `{"clawbackHourPath": "<path>"}`. It lies outside the installed app folder `~/.kiro/crew/apps/clawback-pack-watcher/`, so Crew's app sync never wipes it. The path comes from `os.homedir()`, never from `process.cwd()`.
+4. Otherwise the run writes the existing "failed: checkout path not configured" Report. The message names all three sources (the env var `CLAWBACK_HOUR_PATH`, the Crew app config key `clawbackHourPath`, and the full config file path).
 
 If the config file exists but cannot be read, is not valid JSON, or holds a non-string `clawbackHourPath`, the Checkout_Path counts as not configured and the same Report message also names the config file and the problem. The run does not crash. The resolver takes the home directory and the environment as injected parameters, so tests never touch the real home directory.
 
-The `clawbackHourPath` entry in `app.json` stays (it is a documented Manifest field) and is informational only. The run does not read it.
+The `clawbackHourPath` entry in `app.json` moves into `setup.configSchema` (see below) and is now read by the run through the Gateway.
 
 **Permission check.** The Manifest reference documents no permission for reading files. `permissions.storage` is limited to writing Reports (Requirement 2.6), and Requirement 10 limits writes, not reads. The run is a Node process started by the agent, so reading the config file needs no Permissions_Block entry as far as the docs show, and no permission is added. Whether the Crew_Sandbox allows that read is unconfirmed, the same open point as the Pack_File read (Error Handling point 3). **Verify at install:** `npm run verify:install` (Requirement 22) should report the Checkout_Path source it used. If the sandbox denies the read, report it as a permission gap to the owner instead of inventing a manifest field.
+### Crew-native settings and alerts (owner decision D, notifications)
+
+Two Gateway features are added. Both go through one small module, `src/gateway/gatewayClient.ts`, with an injected HTTP function so tests use a fake client and never touch the network or the real home directory.
+
+**Endpoints and sources**
+
+| Use | Call | Source |
+|---|---|---|
+| Gateway base URL | `http://localhost:5476`; the env var `KIROCREW_PORT` overrides the port | [client.py](https://github.com/kirodotdev/KiroCrew/blob/main/packages/kirocrew-client-py/kirocrew_client/client.py) (`KiroCrewClient.__init__`) |
+| Read app config | `GET /api/apps/clawback-pack-watcher/config` | [SDK reference](https://kiro.dev/docs/crew/apps/sdk/) |
+| App secret | env `KIROCREW_PROXY_SECRET` when env `KIROCREW_APP_NAME` equals the app name; else the file `<KIROCREW_HOME or ~/.kiro/crew>/apps/clawback-pack-watcher/.app_secret` | client.py `_read_app_secret` |
+| Token exchange | `POST /api/apps/clawback-pack-watcher/token` with header `X-App-Secret: <secret>`; response `{"token": "..."}` | client.py `_exchange_app_token` |
+| Auth on later calls | header `Cookie: mc_token_<port>=<token>`, `<port>` = port of the Gateway URL (a bare `mc_token` cookie is never read) | client.py `_auth_cookie_name`, `_cookie_headers` (cookie format confirmed) |
+| Notification | `POST /api/send-message`, JSON body `{"text": "<text>"}`, text at most 40000 characters | client.py `send_notification` |
+| Settings schema | `setup.configSchema` in `app.json`, a JSON Schema for app configuration | [Manifest reference](https://kiro.dev/docs/crew/apps/manifest/) |
+
+**Settings.** `app.json` `setup.configSchema` declares `clawbackHourPath` (string, no default), `packFile` (string, default `packages/packs/in.json`, relative to the checkout, so any project JSON with asOf dates works) and `country` (string, default `IN`). `country` only becomes the `country` input of `check_deadlines` and the report label; it does not choose the pack file (that is `packFile`). The parser already reads the country from the header line, so it needs no change. With the defaults the behaviour is identical to before.
+
+**Reading the config.** The response shape is not documented, so the reader accepts the object itself or `{"config": {...}}` and ignores anything else. Each of the three keys counts only when it is a string. Any error (secret missing, token exchange fails, gateway down, status 401 or 5xx, timeout of 5 seconds per call, invalid JSON) skips the source with one console line and never fails the run.
+
+**packFile validation.** `packFile` is rejected, with Links_Status `failed: pack file path not allowed` and the value found, when it is absolute (drive letter, UNC, leading separator) or has a `..` segment. The check is on the string, before any file access, and the resolved path must also stay inside the checkout. The Freshness section is still written.
+
+**Alert line (primary alert, task 7.4).** Observed in the Crew run of 28 Nov 03:53: `[gateway] app secret not found`, and no `.app_secret` exists anywhere under `~/.kiro/crew` for this app (owner checked). The gateway secret is therefore not available to cron scripts, and a script cannot call the Crew API. The final message of the cron agent already appears in the dashboard bell, so the alert travels that way. `run.ts` always prints exactly one stdout line starting `[alert] `, with no newline inside and no URL, Location_Value or secret: when any source is STALE, any link is BROKEN, UNREACHABLE or REDIRECT, or a section failed, the text is `Pack Watcher <Run_Date>: <a> STALE, <b> BROKEN, <c> UNREACHABLE, <d> REDIRECT. Report: ~/.kiro/crew/pack-watcher/reports/<file name>` (built by `src/gateway/notification.ts`, plus a ` Failed: <section> <status>.` suffix for failed sections, under 500 characters); otherwise `[alert] all clear: <file name>`; when the report could not be written, `[alert] run failed: report not written`. The line is printed whether or not the report write or the API works. The skill and the agent JSON require the final message to start with that line copied word for word, then one short sentence, and to say so and quote the last stdout line when no `[alert]` line appears.
+
+**Notification (optional path).** When the secret exists, `run.ts` also sends the same text with `POST /api/send-message`. Without a secret the call is skipped quietly (no console error line). Any other call error changes nothing in the run, the Report or the alert line.
+
+**Skipped run.** When the in-process run lock shows another run in progress, `run.ts` writes no Report and prints the single line `[alert] run skipped: a previous run is still in progress` (Requirement 3 criterion 15). The agent final-message rule is unchanged: it copies that line verbatim.
+
+### Report location (survives Crew Sync)
+
+Owner fact, 28 Nov 04:31: after a Crew Sync, the 03:53 report `2026-11-28-pack-watch-2.md` in `~/.kiro/crew/apps/clawback-pack-watcher/reports` was gone and a new `-2` was written at 04:28; only the report committed in the repository survived. Sync replaces the installed folder, so reports kept inside it are lost.
+
+Decision: the Report_Directory is `<os.homedir()>/.kiro/crew/pack-watcher/reports/`, next to the Checkout_Config_File `~/.kiro/crew/pack-watcher.json`, which Sync never touches. `reportWriter` takes the directory as a parameter. `run.ts` computes it from an injected home directory (default `os.homedir()`), never from `process.cwd()` or the script location, and creates it with `mkdir` `recursive: true` before writing. The exclusive-create and `-<n>` naming rules are unchanged and apply inside this folder. The repository `reports/` folder keeps only its committed `.gitkeep`; runs never write there. The `[alert]` line and the notification show `~/.kiro/crew/pack-watcher/reports/<file name>`, and the Report text shows the same stable form. The Freshness board data feed (`setAppConfig`) is unaffected.
+
+**Guard and agent.** `isInsideWorkspaceRoot` stays as is. A second pure check, `isInsideReportDirectory(path, home)`, allows a path that resolves inside the Report_Directory under the same normalization, whole-segment, case-insensitive, and symlink rules (Requirement 11 criterion 16). The guard allows a call when either check passes and blocks every other path. The skill and agent JSON name that folder as the only write target outside the repository.
+
+**Permissions (verify at install).** The Manifest reference documents `network: true` for outbound requests and lists no permission for calls to the local Gateway. As far as the docs say, loopback calls to `localhost:5476` need no extra permission, so none is added. The secret exchange is optional. Check at install that the final-message alert shows in the dashboard bell.
+
 ## Architecture
 
 ```mermaid
@@ -108,7 +147,7 @@ flowchart TD
     Links --> Collect --> Checker --> Classify --> Loc --> ReportMod
     Checker -. HTTP GET .-> ExternalSites["Official source URLs\n(from the Pack_File only)"]
     ReportMod --> Printer
-    ReportMod --> Write --> ReportDir[("reports/*.md")]
+    ReportMod --> Write --> ReportDir[("~/.kiro/crew/pack-watcher/reports/*.md")]
     Write --> Config
     Board --> Config
 
@@ -119,13 +158,13 @@ flowchart TD
 ### Data flow for one weekly run
 
 1. Crew fires the Weekly_Job (`0 9 * * 1`, local time, see Overview); the agent runs the bundled `dist/run.mjs` (built from `scripts/run.ts`) with `today` = the Run_Date, the host's local date.
-2. `run.ts` resolves the Checkout_Path (see "Checkout path resolution" below). If unset/empty/not-a-directory, it writes the Requirement 4 failure report directly (skipping steps 3–7) and shows the failed state in the agent session output.
+2. `run.ts` reads the Crew app config (best effort), then resolves the Checkout_Path (see "Checkout path resolution" below). If unset/empty/not-a-directory, it writes the Requirement 4 failure report directly (skipping steps 3–7) and shows the failed state in the agent session output.
 3. `run.ts` starts the MCP server (`node --import tsx mcp/pack-validator/src/server.ts`, cwd = `clawbackHourPath`) and calls `check_deadlines` with `{"country": "IN", "today": "<Run_Date>"}`, with a 60s timeout (Requirement 9.10).
 4. The raw text/error result is handed to `outputParser`, producing a `ParsedOutput`, a `PackInvalidResult`, or a `ParseFailure`.
 5. Independently, `run.ts` reads `packages/packs/in.json` under `clawbackHourPath`. `collectUrls` extracts `url`/`needs-official-url` entries; `dedupeUrls` reduces to Unique_URLs with first-appearance order and "used by" ids.
 6. `linkChecker` sends one GET per fetchable Unique_URL (concurrency ≤ 4, timeout 15s) through an injectable HTTP layer; `classifyResult` turns each outcome into a `LinkResult`; `locationDisplay` renders any `Location` header for REDIRECT rows.
-7. `reportRenderer` combines the freshness result and the link-check result into one Markdown document; `reportWriter` picks the filename (with `-<n>` collision suffix) and writes it to `reports/`.
-8. `run.ts` calls `setAppConfig()` with the structured summary, then shows the run's finished/failed state through the console reporter in the agent session output (Requirement 3.6, 9.7, 9.8, 9.11, 20.4, 20.6).
+7. `reportRenderer` combines the freshness result and the link-check result into one Markdown document; `reportWriter` picks the filename (with `-<n>` collision suffix) and writes it to the Report_Directory (`~/.kiro/crew/pack-watcher/reports/`).
+8. `run.ts` prints the single `[alert]` stdout line (see "Crew-native settings and alerts"), sends the Run_Notification through the Gateway only when a secret exists, then calls `setAppConfig()` with the structured summary, then shows the run's finished/failed state through the console reporter in the agent session output (Requirement 3.6, 3.7 to 3.12, 9.7, 9.8, 9.11, 20.4, 20.6). The agent's final message starts with that line verbatim (3.13, 3.14).
 
 ## Components and Interfaces
 
@@ -419,7 +458,12 @@ Failure statuses are fixed strings produced by `run.ts`'s control flow, not comp
 
 | Condition | Freshness_Status | Links_Status | Requirement |
 |---|---|---|---|
-| No Checkout_Path from env or config file | `failed: checkout path not configured` (names `CLAWBACK_HOUR_PATH` and the full config file path) | same | 4.3 |
+| No Checkout_Path from env, Crew app config, or config file | `failed: checkout path not configured` (names `CLAWBACK_HOUR_PATH`, the Crew app config key `clawbackHourPath`, and the full config file path) | same | 4.3 |
+| Gateway unreachable, 401, error status, timeout (5 s), secret missing, or token exchange fails | no change: the source is skipped with one console line | no change | 4.10, 4.13 |
+| `packFile` absolute or contains `..` | — | `failed: pack file path not allowed` + value | 16.15 |
+| Gateway secret missing (observed in cron runs) or notification call fails | no change: the API call is skipped quietly or fails with at most a debug note; the `[alert]` line is still printed | no change | 3.10 |
+| Report cannot be written | `[alert] run failed: report not written` is still printed | | 3.11 |
+| No `[alert]` line in stdout | the agent's final message says so and quotes the last stdout line | | 3.14 |
 | Config file unreadable, invalid JSON, or `clawbackHourPath` not a string | `failed: checkout path not configured` (same message, plus the config file path and the problem) | same | 4.7 |
 | `clawbackHourPath` not an existing directory | `failed: checkout path not found` (includes path) | same | 4.4 |
 | MCP server fails to start / exits early | `failed: tool unavailable` | — (links check still runs) | 4.5, 9.1 |
@@ -446,6 +490,7 @@ Verify-at-install additions:
 - **Settings to agent (resolved).** The first Crew run (28 Nov 03:06) showed that `CLAWBACK_HOUR_PATH` does not reach the cron agent and the Crew docs give no way to pass app settings to agents. The Checkout_Path is therefore read from the Checkout_Config_File (see "Checkout path resolution"). The env var stays as the first source for tests and manual runs.
 - **Agent tool name `shell`.** The tool name `shell` in `agents/pack-watcher-agent.json` is unverified. Confirm at install that the agent can run `node "$HOME/.kiro/crew/apps/clawback-pack-watcher/dist/run.mjs"` through it, that `$HOME` expands in the agent's shell on Windows (if not, the owner supplies the expanded path), and that the installed copy under `~/.kiro/crew/apps/clawback-pack-watcher/` includes `dist/` and `assets`.
 
+0. **Gateway access from the cron agent.** The 28 Nov 03:53 run showed `[gateway] app secret not found` and no `.app_secret` under `~/.kiro/crew`, so the secret exchange is optional and the alert goes through the agent's final message. **Verify at install (task 6.6 (h)):** the final-message alert shows in the dashboard bell. All Gateway failures are non-fatal by design.
 1. **Cron time basis (resolved).** The owner's install on 28 Nov showed Crew Schedule displaying `30 3 * * 1` as "3:30 AM · Mon" on an IST PC with no UTC label, and the Manifest reference has no cron timezone field. Decision: `cron_expr` is the local time of the computer running Crew, so the manifest uses `0 9 * * 1` with no `timezone` key. Run_Date stays the host's local date (requirements Glossary, Assumption 6), so it is the Monday on which the job fires. **Verify at first run (task 8.2):** compare the actual firing time with 09:00 on the host clock.
 2. **`getAppConfig()`/`setAppConfig()` reachability without a `permissions.api` entry.** The SDK reference lists these as dedicated endpoints distinct from the generic `useAppApi()` passthrough, but does not explicitly confirm a UI page may call them with no `permissions.api` allowlist entry. **Verify at install:** if the Freshness board cannot read the stored summary, add the documented host endpoint path (not an invented one) to `permissions.api` and switch the board to `useAppApi()`.
 3. **Crew_Sandbox read access to `packages/packs/in.json` under an arbitrary `clawbackHourPath`.** Per Assumption 16 of the requirements, whether the sandbox lets a scheduled run read outside its own data folder is unconfirmed. This is exactly why Requirement 16.11/16.12 and Requirement 22 (Install_Verification) exist: the design does not guess, it detects and reports the denial distinctly, and `npm run verify:install` lets the owner find this before the first Monday run.
@@ -508,6 +553,7 @@ using the `origin` remote's owner/repo (`DataAnalyst-glitch/clawback-pack-watche
 | `pack-watcher-agent` + Weekly_Job cron | 3.1–3.6 |
 | Run_Date handling in `scripts/run.ts` (host local date) | 8.2, Glossary Run_Date, Assumption 6 |
 | `scripts/run.ts` orchestrator (checkout path checks, Crew state reporting) | 4.2–4.6, 9.7, 9.8, 9.11, 10.3–10.6 |
+| `src/gateway/gatewayClient.ts` (app config, token, notification) and `app.json` `setup.configSchema` | 2.9, 3.7–3.10, 4.1, 4.9–4.13, 5.1, 10.2, 16.1, 16.15 |
 | `mcpClient` | 5.1–5.4, 9.1, 9.10 |
 | `outputParser` / `outputPrinter` | 6.1–6.11, 13.1–13.12 |
 | `reportRenderer` | 7.1–7.5, 8.1, 8.3–8.6, 8.9, 8.10, 9.9, 9.12–9.13 |

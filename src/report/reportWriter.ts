@@ -1,5 +1,23 @@
 import { promises as fs } from "node:fs";
+import os from "node:os";
 import path from "node:path";
+
+/** Report_Directory as shown to people (alert line, notification, Report text). */
+export const REPORT_DIR_DISPLAY = "~/.kiro/crew/pack-watcher/reports/";
+
+/**
+ * Absolute Report_Directory: `<home>/.kiro/crew/pack-watcher/reports`.
+ * `home` is injectable so tests never touch the real home directory.
+ * It is never derived from the cwd or the app folder (Req 8.11).
+ */
+export function reportDirectory(home: string = os.homedir()): string {
+  return path.join(home, ".kiro", "crew", "pack-watcher", "reports");
+}
+
+/** `~/.kiro/crew/pack-watcher/reports/<file name>` for display. */
+export function displayReportPath(fileName: string): string {
+  return `${REPORT_DIR_DISPLAY}${fileName}`;
+}
 
 const RUN_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -40,7 +58,7 @@ function messageOf(e: unknown): string {
 export async function writeReport(
   reportsDir: string,
   runDate: string,
-  content: string,
+  content: string | ((fileName: string) => string),
 ): Promise<WriteReportResult> {
   if (!RUN_DATE_RE.test(runDate)) {
     return { ok: false, error: `invalid Run_Date: ${runDate}` };
@@ -52,7 +70,7 @@ export async function writeReport(
       const fileName = selectReportFilename(runDate, existing);
       const filePath = path.join(reportsDir, fileName);
       try {
-        await fs.writeFile(filePath, content, { encoding: "utf8", flag: "wx" });
+        await fs.writeFile(filePath, typeof content === "function" ? content(fileName) : content, { encoding: "utf8", flag: "wx" });
         return { ok: true, fileName, filePath };
       } catch (e) {
         if ((e as NodeJS.ErrnoException).code === "EEXIST") {

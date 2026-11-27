@@ -1,8 +1,9 @@
 import { createRequire as __pwCreateRequire } from "node:module"; const require = __pwCreateRequire(import.meta.url);
 
 // scripts/run.ts
-import { promises as fs3 } from "node:fs";
-import path4 from "node:path";
+import { promises as fs4 } from "node:fs";
+import os4 from "node:os";
+import path5 from "node:path";
 import { fileURLToPath } from "node:url";
 
 // src/config/checkoutPath.ts
@@ -18,6 +19,9 @@ async function resolveCheckoutPath(deps = {}) {
   const fromEnv = env[CHECKOUT_ENV_VAR];
   if (fromEnv !== void 0 && fromEnv !== "") {
     return { configured: true, path: fromEnv, source: "env" };
+  }
+  if (deps.crewConfigPath !== void 0 && deps.crewConfigPath.trim() !== "") {
+    return { configured: true, path: deps.crewConfigPath, source: "crew-config" };
   }
   const configFile = checkoutConfigFile(deps.homeDir ?? os.homedir());
   const read = deps.readFile ?? ((f) => fs.readFile(f, "utf8"));
@@ -50,6 +54,218 @@ async function resolveCheckoutPath(deps = {}) {
     return { configured: false, configFile, problem: 'the value of "clawbackHourPath" is empty' };
   }
   return { configured: true, path: value, source: "file" };
+}
+
+// src/gateway/gatewayClient.ts
+import { promises as fs2 } from "node:fs";
+import os2 from "node:os";
+import path2 from "node:path";
+var APP_NAME = "clawback-pack-watcher";
+var DEFAULT_GATEWAY_PORT = "5476";
+var GATEWAY_TIMEOUT_MS = 5e3;
+var realGatewayHttp = async (request) => {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), request.timeoutMs);
+  try {
+    const init = {
+      method: request.method,
+      headers: request.headers,
+      signal: controller.signal
+    };
+    if (request.body !== void 0) init.body = request.body;
+    const res = await fetch(request.url, init);
+    return { status: res.status, text: await res.text() };
+  } finally {
+    clearTimeout(timer);
+  }
+};
+function describeError(e) {
+  return e instanceof Error ? e.message : String(e);
+}
+var GatewayClient = class {
+  http;
+  env;
+  homeDir;
+  readFile;
+  log;
+  token;
+  constructor(deps = {}) {
+    this.http = deps.http ?? realGatewayHttp;
+    this.env = deps.env ?? process.env;
+    this.homeDir = deps.homeDir ?? os2.homedir();
+    this.readFile = deps.readFile ?? ((f) => fs2.readFile(f, "utf8"));
+    this.log = deps.log ?? ((line) => console.log(line));
+  }
+  /** Gateway port: KIROCREW_PORT when it is a valid port number, else 5476. */
+  get port() {
+    const p = this.env.KIROCREW_PORT?.trim();
+    return p !== void 0 && /^\d{1,5}$/.test(p) ? p : DEFAULT_GATEWAY_PORT;
+  }
+  get baseUrl() {
+    return `http://localhost:${this.port}`;
+  }
+  async readSecret() {
+    const fromEnv = this.env.KIROCREW_PROXY_SECRET?.trim();
+    if (fromEnv && this.env.KIROCREW_APP_NAME === APP_NAME) return fromEnv;
+    const crewHome = this.env.KIROCREW_HOME || path2.join(this.homeDir, ".kiro", "crew");
+    try {
+      return (await this.readFile(path2.join(crewHome, "apps", APP_NAME, ".app_secret"))).trim();
+    } catch {
+      return "";
+    }
+  }
+  /** Exchanges the app secret for a token once. Returns undefined (with a console line) on any problem. */
+  async ensureToken() {
+    if (this.token !== void 0) return this.token;
+    const secret = await this.readSecret();
+    if (secret === "") {
+      this.log("[gateway] app secret not found; Crew app config and notifications are unavailable");
+      return void 0;
+    }
+    try {
+      const res = await this.http({
+        method: "POST",
+        url: `${this.baseUrl}/api/apps/${encodeURIComponent(APP_NAME)}/token`,
+        headers: { "X-App-Secret": secret, "Content-Type": "application/json" },
+        timeoutMs: GATEWAY_TIMEOUT_MS
+      });
+      if (res.status < 200 || res.status >= 300) {
+        this.log(`[gateway] token exchange failed: HTTP ${res.status}`);
+        return void 0;
+      }
+      const data = JSON.parse(res.text);
+      const token = typeof data === "object" && data !== null ? data.token : void 0;
+      if (typeof token !== "string" || token === "") {
+        this.log("[gateway] token exchange returned no token");
+        return void 0;
+      }
+      this.token = token;
+      return token;
+    } catch (e) {
+      this.log(`[gateway] token exchange failed: ${describeError(e)}`);
+      return void 0;
+    }
+  }
+  async authed(method, route, body) {
+    const token = await this.ensureToken();
+    if (token === void 0) return void 0;
+    const headers = { Cookie: `mc_token_${this.port}=${token}` };
+    const request = { method, url: `${this.baseUrl}${route}`, headers, timeoutMs: GATEWAY_TIMEOUT_MS };
+    if (body !== void 0) {
+      headers["Content-Type"] = "application/json";
+      request.body = JSON.stringify(body);
+    }
+    try {
+      const res = await this.http(request);
+      if (res.status < 200 || res.status >= 300) {
+        this.log(`[gateway] ${method} ${route} failed: HTTP ${res.status}`);
+        return void 0;
+      }
+      return res;
+    } catch (e) {
+      this.log(`[gateway] ${method} ${route} failed: ${describeError(e)}`);
+      return void 0;
+    }
+  }
+  /**
+   * Reads the Crew app config. Accepts the object itself or `{config: {...}}`; any other
+   * shape and any non-string value is ignored. Returns "unavailable" on any error.
+   */
+  async getAppConfig() {
+    const res = await this.authed("GET", `/api/apps/${encodeURIComponent(APP_NAME)}/config`);
+    if (res === void 0) return "unavailable";
+    let data;
+    try {
+      data = JSON.parse(res.text);
+    } catch {
+      this.log("[gateway] app config is not valid JSON");
+      return "unavailable";
+    }
+    const isObject = (v) => typeof v === "object" && v !== null && !Array.isArray(v);
+    if (!isObject(data)) {
+      this.log("[gateway] app config has an unexpected shape");
+      return "unavailable";
+    }
+    const source = isObject(data.config) ? data.config : data;
+    const out = {};
+    for (const key of ["clawbackHourPath", "packFile", "country"]) {
+      const v = source[key];
+      if (typeof v === "string") out[key] = v;
+    }
+    return out;
+  }
+  /** Sends one notification. Returns false (with a console line) on any problem. */
+  async sendNotification(text) {
+    const res = await this.authed("POST", "/api/send-message", { text });
+    return res !== void 0;
+  }
+};
+
+// src/report/reportWriter.ts
+import { promises as fs3 } from "node:fs";
+import os3 from "node:os";
+import path3 from "node:path";
+var REPORT_DIR_DISPLAY = "~/.kiro/crew/pack-watcher/reports/";
+function reportDirectory(home = os3.homedir()) {
+  return path3.join(home, ".kiro", "crew", "pack-watcher", "reports");
+}
+function displayReportPath(fileName) {
+  return `${REPORT_DIR_DISPLAY}${fileName}`;
+}
+var RUN_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+function selectReportFilename(runDate, existing) {
+  const taken = new Set(existing);
+  const base = `${runDate}-pack-watch`;
+  const first = `${base}.md`;
+  if (!taken.has(first)) return first;
+  let n = 2;
+  while (taken.has(`${base}-${n}.md`)) n++;
+  return `${base}-${n}.md`;
+}
+function messageOf(e) {
+  return e instanceof Error ? e.message : String(e);
+}
+async function writeReport(reportsDir, runDate, content) {
+  if (!RUN_DATE_RE.test(runDate)) {
+    return { ok: false, error: `invalid Run_Date: ${runDate}` };
+  }
+  try {
+    await fs3.mkdir(reportsDir, { recursive: true });
+    const existing = new Set(await fs3.readdir(reportsDir));
+    for (; ; ) {
+      const fileName = selectReportFilename(runDate, existing);
+      const filePath = path3.join(reportsDir, fileName);
+      try {
+        await fs3.writeFile(filePath, typeof content === "function" ? content(fileName) : content, { encoding: "utf8", flag: "wx" });
+        return { ok: true, fileName, filePath };
+      } catch (e) {
+        if (e.code === "EEXIST") {
+          existing.add(fileName);
+          continue;
+        }
+        throw e;
+      }
+    }
+  } catch (e) {
+    return { ok: false, error: messageOf(e) };
+  }
+}
+
+// src/gateway/notification.ts
+var NOTIFICATION_MAX_LENGTH = 499;
+function buildNotification(input) {
+  const stale = input.rows.filter((r) => r.status === "STALE").length;
+  const { BROKEN, UNREACHABLE, REDIRECT } = input.links.counts;
+  const freshnessFailed = input.freshnessStatus.startsWith("failed:");
+  const linksFailed = input.links.status.startsWith("failed:");
+  if (stale === 0 && BROKEN === 0 && UNREACHABLE === 0 && REDIRECT === 0 && !freshnessFailed && !linksFailed) {
+    return void 0;
+  }
+  let text = `Pack Watcher ${input.runDate}: ${stale} STALE, ${BROKEN} BROKEN, ${UNREACHABLE} UNREACHABLE, ${REDIRECT} REDIRECT. Report: ${displayReportPath(input.reportFileName)}`;
+  if (freshnessFailed) text += ` Failed: Freshness ${input.freshnessStatus}.`;
+  if (linksFailed) text += ` Failed: Links ${input.links.status}.`;
+  const oneLine = text.replace(/[\u0000-\u001f\u007f-\u009f\u2028\u2029]+/gu, " ");
+  return oneLine.length > NOTIFICATION_MAX_LENGTH ? oneLine.slice(0, NOTIFICATION_MAX_LENGTH) : oneLine;
 }
 
 // src/links/httpLayer.ts
@@ -191,12 +407,26 @@ function countResults(rows) {
   return counts;
 }
 
+// src/links/types.ts
+var PACK_FILE_NOT_ALLOWED = "failed: pack file path not allowed";
+
 // src/links/urlCollector.ts
 import { readFile } from "node:fs/promises";
-import path2 from "node:path";
+import path4 from "node:path";
 var PACK_FILE_SEGMENTS = ["packages", "packs", "in.json"];
-function packFilePath(checkoutPath) {
-  return path2.join(checkoutPath, ...PACK_FILE_SEGMENTS);
+var DEFAULT_PACK_FILE = PACK_FILE_SEGMENTS.join("/");
+function isPackFileAllowed(packFile, checkoutPath) {
+  if (packFile.trim() === "" || packFile.includes("\0")) return false;
+  if (/^[A-Za-z]:/.test(packFile) || /^[\\/]/.test(packFile)) return false;
+  const segments = packFile.split(/[\\/]+/);
+  if (segments.includes("..")) return false;
+  const root = path4.resolve(checkoutPath);
+  const resolved = path4.resolve(root, ...segments);
+  const rel = path4.relative(root, resolved);
+  return rel !== "" && !rel.startsWith("..") && !path4.isAbsolute(rel);
+}
+function packFilePath(checkoutPath, packFile = DEFAULT_PACK_FILE) {
+  return path4.join(checkoutPath, ...packFile.split(/[\\/]+/).filter((s) => s !== ""));
 }
 var readUtf8 = (filePath) => readFile(filePath, { encoding: "utf8", flag: "r" });
 function isPlainObject(value) {
@@ -227,8 +457,8 @@ function collectPackSources(pack) {
   visit(pack, "");
   return sources;
 }
-async function readPackSources(checkoutPath, readText = readUtf8) {
-  const filePath = packFilePath(checkoutPath);
+async function readPackSources(checkoutPath, readText = readUtf8, packFile = DEFAULT_PACK_FILE) {
+  const filePath = packFilePath(checkoutPath, packFile);
   let text;
   try {
     text = await readText(filePath);
@@ -327,6 +557,7 @@ function extractText(result) {
 }
 function callCheckDeadlines(options) {
   const { checkoutPath, runDate } = options;
+  const country = options.country ?? "IN";
   const timeoutMs = options.timeoutMs ?? MCP_TIMEOUT_MS;
   const spawnFn = options.spawn ?? defaultSpawn;
   return new Promise((resolve) => {
@@ -398,7 +629,7 @@ function callCheckDeadlines(options) {
           jsonrpc: "2.0",
           id: 2,
           method: "tools/call",
-          params: { name: TOOL_NAME, arguments: { country: "IN", today: runDate } }
+          params: { name: TOOL_NAME, arguments: { country, today: runDate } }
         });
       } else if (msg.id === 2) {
         if (msg.error) {
@@ -601,6 +832,10 @@ function failureMessage(links) {
       return withDetail("The Pack_File is not valid JSON. Parser error:", ["", NO_URL_LIST_SENTENCE]);
     case "failed: no sources found":
       return withDetail("The Pack_File is valid JSON but has no source with a url and no source with the status needs-official-url.", ["", NO_URL_LIST_SENTENCE]);
+    case "failed: pack file path not allowed":
+      return withDetail(
+        "The packFile setting must be a relative path inside the checkout, with no drive letter, leading separator or `..` segment. The Link_Check was skipped. Value found:"
+      );
     case "failed: checkout path not configured":
       return "The setting clawbackHourPath is not set. Set it to the local clawback-hour checkout. The Link_Check was skipped.";
     case "failed: checkout path not found":
@@ -624,6 +859,7 @@ function renderReport(input) {
   return [
     `# Pack Watcher report: ${input.runDate}`,
     `Generated: ${input.generatedAt}`,
+    ...input.reportPath === void 0 ? [] : [`Report: ${input.reportPath}`],
     `Freshness_Status: ${freshnessStatus(input.freshness)}`,
     `Links_Status: ${input.links.status}`,
     renderFreshnessSection(input.freshness),
@@ -675,7 +911,7 @@ function failureText(input) {
         return "The setting clawbackHourPath is not set. Set it to the local clawback-hour checkout. The check_deadlines call and the link check were skipped.";
       }
       const problem = input.problem === void 0 ? "" : ` The config file ${codeSpan(displayText(input.configFile))} was found but not used: ${inlineText(input.problem)}.`;
-      return `The clawback-hour checkout path is not configured. Set the environment variable CLAWBACK_HOUR_PATH, or create the config file ${codeSpan(displayText(input.configFile))} containing {"clawbackHourPath": "<path>"}.${problem} The check_deadlines call and the link check were skipped.`;
+      return `The clawback-hour checkout path is not configured. Set the environment variable CLAWBACK_HOUR_PATH, or set the Crew app config key clawbackHourPath, or create the config file ${codeSpan(displayText(input.configFile))} containing {"clawbackHourPath": "<path>"}.${problem} The check_deadlines call and the link check were skipped.`;
     }
     case "checkout-not-found":
       return `The setting clawbackHourPath points to ${codeSpan(displayText(input.path))}, which does not exist or is not a directory. The check_deadlines call and the link check were skipped.`;
@@ -705,48 +941,6 @@ function escapeCell(text) {
   return text.replace(/\|/g, "\\|");
 }
 
-// src/report/reportWriter.ts
-import { promises as fs2 } from "node:fs";
-import path3 from "node:path";
-var RUN_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
-function selectReportFilename(runDate, existing) {
-  const taken = new Set(existing);
-  const base = `${runDate}-pack-watch`;
-  const first = `${base}.md`;
-  if (!taken.has(first)) return first;
-  let n = 2;
-  while (taken.has(`${base}-${n}.md`)) n++;
-  return `${base}-${n}.md`;
-}
-function messageOf(e) {
-  return e instanceof Error ? e.message : String(e);
-}
-async function writeReport(reportsDir, runDate, content) {
-  if (!RUN_DATE_RE.test(runDate)) {
-    return { ok: false, error: `invalid Run_Date: ${runDate}` };
-  }
-  try {
-    await fs2.mkdir(reportsDir, { recursive: true });
-    const existing = new Set(await fs2.readdir(reportsDir));
-    for (; ; ) {
-      const fileName = selectReportFilename(runDate, existing);
-      const filePath = path3.join(reportsDir, fileName);
-      try {
-        await fs2.writeFile(filePath, content, { encoding: "utf8", flag: "wx" });
-        return { ok: true, fileName, filePath };
-      } catch (e) {
-        if (e.code === "EEXIST") {
-          existing.add(fileName);
-          continue;
-        }
-        throw e;
-      }
-    }
-  } catch (e) {
-    return { ok: false, error: messageOf(e) };
-  }
-}
-
 // scripts/run.ts
 var PermissionDeniedError = class extends Error {
   constructor(message) {
@@ -754,6 +948,13 @@ var PermissionDeniedError = class extends Error {
     this.name = "PermissionDeniedError";
   }
 };
+var ALERT_PREFIX = "[alert] ";
+var ALERT_NOT_WRITTEN = `${ALERT_PREFIX}run failed: report not written`;
+var ALERT_SKIPPED = `${ALERT_PREFIX}run skipped: a previous run is still in progress`;
+function quietGatewayLog(line) {
+  if (line.startsWith("[gateway] app secret not found")) return;
+  console.log(line);
+}
 var inProgress = false;
 var processLock = {
   tryAcquire() {
@@ -773,7 +974,7 @@ function localRunDate(date) {
 }
 async function defaultIsDirectory(p) {
   try {
-    return (await fs3.stat(p)).isDirectory();
+    return (await fs4.stat(p)).isDirectory();
   } catch {
     return false;
   }
@@ -796,10 +997,10 @@ function emptyLinks(status, detail, noOfficialPageIds = []) {
     counts: { OK: 0, REDIRECT: 0, BROKEN: 0, UNREACHABLE: 0, NOT_FETCHED: 0 }
   };
 }
-async function runFreshness(checkoutPath, runDate, callTool) {
+async function runFreshness(checkoutPath, runDate, callTool, country) {
   let result;
   try {
-    result = await callTool(checkoutPath, runDate);
+    result = await callTool(checkoutPath, runDate, country);
   } catch (e) {
     if (e instanceof PermissionDeniedError) return { kind: "permission-denied", message: e.message };
     return { kind: "tool-unavailable" };
@@ -817,9 +1018,12 @@ async function runFreshness(checkoutPath, runDate, callTool) {
       return parseToolOutput(result.text);
   }
 }
-async function runLinks(checkoutPath, readPack, http) {
+async function runLinks(checkoutPath, readPack, http, packFile) {
   try {
-    const pack = await readPack(checkoutPath);
+    if (!isPackFileAllowed(packFile, checkoutPath)) {
+      return emptyLinks(PACK_FILE_NOT_ALLOWED, packFile);
+    }
+    const pack = await readPack(checkoutPath, packFile);
     if (pack.kind === "failed") {
       return emptyLinks(pack.status, pack.detail);
     }
@@ -842,13 +1046,15 @@ async function runOnce(deps) {
     await safely(
       () => deps.crew.skipped(runDate, "Skipped: a previous run is still in progress.")
     );
-    return { outcome: "skipped", runDate };
+    return { outcome: "skipped", runDate, alertLine: ALERT_SKIPPED };
   }
   try {
     await safely(() => deps.crew.running(runDate));
     const isDirectory = deps.isDirectory ?? defaultIsDirectory;
-    const callTool = deps.callTool ?? ((checkoutPath2, date) => callCheckDeadlines({ checkoutPath: checkoutPath2, runDate: date }));
-    const readPack = deps.readPack ?? ((checkoutPath2) => readPackSources(checkoutPath2));
+    const callTool = deps.callTool ?? ((checkoutPath2, date, country2) => callCheckDeadlines({ checkoutPath: checkoutPath2, runDate: date, country: country2 }));
+    const readPack = deps.readPack ?? ((checkoutPath2, packFile2) => readPackSources(checkoutPath2, void 0, packFile2));
+    const packFile = deps.packFile ?? DEFAULT_PACK_FILE;
+    const country = deps.country ?? "IN";
     const http = deps.http ?? realHttpLayer();
     const write = deps.write ?? writeReport;
     let freshness;
@@ -863,34 +1069,47 @@ async function runOnce(deps) {
       };
       links = emptyLinks(
         "failed: checkout path not configured",
-        cfg === void 0 ? void 0 : `Set ${CHECKOUT_ENV_VAR} or create ${cfg.configFile}${cfg.problem === void 0 ? "" : ` (${cfg.problem})`}`
+        cfg === void 0 ? void 0 : `Set ${CHECKOUT_ENV_VAR}, or the Crew app config key clawbackHourPath, or create ${cfg.configFile}${cfg.problem === void 0 ? "" : ` (${cfg.problem})`}`
       );
     } else if (!await isDirectory(checkoutPath)) {
       freshness = { kind: "checkout-not-found", path: checkoutPath };
       links = emptyLinks("failed: checkout path not found", checkoutPath);
     } else {
       [freshness, links] = await Promise.all([
-        runFreshness(checkoutPath, runDate, callTool),
-        runLinks(checkoutPath, readPack, http)
+        runFreshness(checkoutPath, runDate, callTool, country),
+        runLinks(checkoutPath, readPack, http, packFile)
       ]);
     }
     const freshnessStatusText = freshnessStatus(freshness);
-    const content = renderReport({
-      runDate,
-      generatedAt: now().toISOString(),
-      freshness,
-      links
-    });
+    const generatedAt = now().toISOString();
+    const content = (fileName) => renderReport({ runDate, generatedAt, freshness, links, reportPath: displayReportPath(fileName) });
     let written;
     try {
-      written = await write(deps.reportsDir, runDate, content);
+      written = await write(reportDirectory(deps.homeDir ?? os4.homedir()), runDate, content);
     } catch (e) {
       written = { ok: false, error: errorMessage(e) };
     }
+    let alertLine = ALERT_NOT_WRITTEN;
     const base = { runDate, freshnessStatus: freshnessStatusText, linksStatus: links.status };
     if (!written.ok) {
       await safely(() => deps.crew.failed(runDate, `Report could not be written: ${written.error}`));
-      return { outcome: "failed", ...base, writeError: written.error };
+      return { outcome: "failed", ...base, alertLine: ALERT_NOT_WRITTEN, writeError: written.error };
+    }
+    {
+      const text = buildNotification({
+        runDate,
+        reportFileName: written.fileName,
+        rows: freshness.kind === "parsed" ? freshness.rows : [],
+        freshnessStatus: freshnessStatusText,
+        links
+      });
+      alertLine = text === void 0 ? `${ALERT_PREFIX}all clear: ${written.fileName}` : `${ALERT_PREFIX}${text}`;
+      if (text !== void 0 && deps.notify !== void 0) {
+        const send = deps.notify;
+        await safely(async () => {
+          await send(text);
+        });
+      }
     }
     if (isFailed(freshnessStatusText) || isFailed(links.status)) {
       await safely(
@@ -899,10 +1118,10 @@ async function runOnce(deps) {
           `Freshness_Status: ${freshnessStatusText}; Links_Status: ${links.status}. Report: ${written.fileName}`
         )
       );
-      return { outcome: "failed", ...base, reportFileName: written.fileName };
+      return { outcome: "failed", ...base, alertLine, reportFileName: written.fileName };
     }
     await safely(() => deps.crew.finished(runDate, written.fileName));
-    return { outcome: "finished", ...base, reportFileName: written.fileName };
+    return { outcome: "finished", ...base, alertLine, reportFileName: written.fileName };
   } finally {
     lock.release();
   }
@@ -914,24 +1133,41 @@ var consoleReporter = {
   skipped: (d, m) => void console.log(`[crew] skipped ${d}: ${m}`)
 };
 var here = fileURLToPath(import.meta.url);
-if (process.argv[1] !== void 0 && path4.resolve(process.argv[1]) === here) {
-  const resolved = await resolveCheckoutPath();
-  const result = await runOnce({
-    checkoutPath: resolved.configured ? resolved.path : void 0,
-    ...resolved.configured ? {} : {
-      checkoutConfig: {
-        configFile: resolved.configFile,
-        ...resolved.problem === void 0 ? {} : { problem: resolved.problem }
-      }
-    },
-    reportsDir: path4.resolve(path4.dirname(here), "..", "reports"),
-    crew: consoleReporter
-  });
-  process.exitCode = result.outcome === "finished" || result.outcome === "skipped" ? 0 : 1;
+if (process.argv[1] !== void 0 && path5.resolve(process.argv[1]) === here) {
+  const gateway = new GatewayClient({ log: quietGatewayLog });
+  const crewConfig = await gateway.getAppConfig();
+  const appConfig = crewConfig === "unavailable" ? {} : crewConfig;
+  const resolved = await resolveCheckoutPath(
+    appConfig.clawbackHourPath === void 0 ? {} : { crewConfigPath: appConfig.clawbackHourPath }
+  );
+  let result;
+  try {
+    result = await runOnce({
+      checkoutPath: resolved.configured ? resolved.path : void 0,
+      ...resolved.configured ? {} : {
+        checkoutConfig: {
+          configFile: resolved.configFile,
+          ...resolved.problem === void 0 ? {} : { problem: resolved.problem }
+        }
+      },
+      ...appConfig.packFile === void 0 || appConfig.packFile.trim() === "" ? {} : { packFile: appConfig.packFile },
+      ...appConfig.country === void 0 || appConfig.country.trim() === "" ? {} : { country: appConfig.country.trim() },
+      notify: (text) => gateway.sendNotification(text),
+      crew: consoleReporter
+    });
+  } catch {
+    result = void 0;
+  }
+  console.log(result === void 0 ? ALERT_NOT_WRITTEN : result.alertLine);
+  process.exitCode = result !== void 0 && (result.outcome === "finished" || result.outcome === "skipped") ? 0 : 1;
 }
 export {
+  ALERT_NOT_WRITTEN,
+  ALERT_PREFIX,
+  ALERT_SKIPPED,
   PermissionDeniedError,
   localRunDate,
   processLock,
+  quietGatewayLog,
   runOnce
 };

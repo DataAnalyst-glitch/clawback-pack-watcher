@@ -1,4 +1,5 @@
 import { lstatSync, realpathSync, readFileSync } from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -96,12 +97,62 @@ export function ancestorsStayInside(normalized: string, root: string = WORKSPACE
   return true;
 }
 
-export function checkPath(p: string, root: string = WORKSPACE_ROOT): Decision {
+/** The Report_Directory under a home directory: `<home>/.kiro/crew/pack-watcher/reports`. */
+export function reportDirectoryOf(home: string): string {
+  return win.join(home, ".kiro", "crew", "pack-watcher", "reports");
+}
+
+/**
+ * Does the path resolve inside the Report_Directory of `home`? Relative paths
+ * resolve against the Workspace_Root. UNC, device and extended-length prefixes,
+ * drive-relative paths and `:` past the drive letter are rejected.
+ * Whole segments are compared case-insensitively, so `..` escapes and sibling
+ * folders such as `reports-old` do not match.
+ */
+export function isInsideReportDirectory(p: string, home: string = os.homedir(), root: string = WORKSPACE_ROOT): boolean {
+  const n = resolveForReportDirectory(p, root);
+  if (n === null) return false;
+  return segmentsInside(n, reportDirectoryOf(home));
+}
+
+function resolveForReportDirectory(input: string, root: string): string | null {
+  if (typeof input !== "string" || input.trim() === "" || input.includes("\0")) return null;
+  const s = input.replace(/\//g, "\\");
+  if (s.startsWith("\\\\")) return null;
+  let absolute: string;
+  if (/^[a-zA-Z]:/.test(s)) {
+    if (s.charAt(2) !== "\\") return null;
+    absolute = s;
+  } else if (s.startsWith("\\")) {
+    return null;
+  } else {
+    absolute = win.join(root, s);
+  }
+  if (absolute.slice(2).includes(":")) return null;
+  return win.resolve(absolute).replace(/\\/g, "/");
+}
+
+/** Symlink check for the Report_Directory. A missing directory has nothing to follow. */
+function reportDirectoryLinksStayInside(n: string, home: string): boolean {
+  const dir = reportDirectoryOf(home);
+  try {
+    realpathSync.native(dir);
+  } catch (e) {
+    return (e as NodeJS.ErrnoException).code === "ENOENT";
+  }
+  return ancestorsStayInside(n, dir);
+}
+
+export function checkPath(p: string, root: string = WORKSPACE_ROOT, home: string = os.homedir()): Decision {
   const n = normalizePath(p, root);
-  if (n === null) return { allow: false, normalized: p.replace(/\\/g, "/") };
-  if (!segmentsInside(n, root)) return { allow: false, normalized: n };
-  if (!ancestorsStayInside(n, root)) return { allow: false, normalized: n };
-  return { allow: true };
+  if (n !== null && segmentsInside(n, root)) {
+    return ancestorsStayInside(n, root) ? { allow: true } : { allow: false, normalized: n };
+  }
+  if (isInsideReportDirectory(p, home, root)) {
+    const r = resolveForReportDirectory(p, root)!;
+    return reportDirectoryLinksStayInside(r, home) ? { allow: true } : { allow: false, normalized: r };
+  }
+  return { allow: false, normalized: n ?? p.replace(/\\/g, "/") };
 }
 
 const PATH_KEYS = ["path", "targetFile", "sourcePath", "destinationPath"];
@@ -138,13 +189,17 @@ export function blockMessage(normalized: string, root: string = WORKSPACE_ROOT):
 }
 
 /** Returns the exit code and the stderr text for a raw hook input. */
-export function evaluate(raw: string, root: string = WORKSPACE_ROOT): { code: 0 | 2; stderr: string } {
+export function evaluate(
+  raw: string,
+  root: string = WORKSPACE_ROOT,
+  home: string = os.homedir(),
+): { code: 0 | 2; stderr: string } {
   const paths = extractPaths(raw);
   if (paths === null) {
     return { code: 2, stderr: blockMessage("(no usable target path in hook input)", root) };
   }
   for (const p of paths) {
-    const d = checkPath(p, root);
+    const d = checkPath(p, root, home);
     if (!d.allow) return { code: 2, stderr: blockMessage(d.normalized, root) };
   }
   return { code: 0, stderr: "" };

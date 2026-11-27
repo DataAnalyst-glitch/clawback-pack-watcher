@@ -61,6 +61,9 @@ export type PackReadFailureStatus =
   | "failed: pack file invalid JSON"
   | "failed: no sources found";
 
+/** Links_Status when the `packFile` setting is absolute, has `..`, or leaves the checkout. */
+export const PACK_FILE_NOT_ALLOWED = "failed: pack file path not allowed" as const;
+
 /** The result of reading the Pack_File for the Link_Check. */
 export type PackReadResult =
   | { kind: "ok"; sources: PackSourceRef[] }

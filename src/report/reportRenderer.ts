@@ -23,6 +23,8 @@ export interface RenderInput {
   generatedAt: string;
   freshness: FreshnessInput;
   links: LinkCheckOutcome;
+  /** Display path of this Report, `~/.kiro/crew/pack-watcher/reports/<file name>`. */
+  reportPath?: string;
 }
 
 const STALENESS_SENTENCE =
@@ -133,6 +135,10 @@ function failureMessage(links: LinkCheckOutcome): string {
       return withDetail("The Pack_File is not valid JSON. Parser error:", ["", NO_URL_LIST_SENTENCE]);
     case "failed: no sources found":
       return withDetail("The Pack_File is valid JSON but has no source with a url and no source with the status needs-official-url.", ["", NO_URL_LIST_SENTENCE]);
+    case "failed: pack file path not allowed":
+      return withDetail(
+        "The packFile setting must be a relative path inside the checkout, with no drive letter, leading separator or `..` segment. The Link_Check was skipped. Value found:",
+      );
     case "failed: checkout path not configured":
       return "The setting clawbackHourPath is not set. Set it to the local clawback-hour checkout. The Link_Check was skipped.";
     case "failed: checkout path not found":
@@ -164,6 +170,7 @@ export function renderReport(input: RenderInput): string {
   return [
     `# Pack Watcher report: ${input.runDate}`,
     `Generated: ${input.generatedAt}`,
+    ...(input.reportPath === undefined ? [] : [`Report: ${input.reportPath}`]),
     `Freshness_Status: ${freshnessStatus(input.freshness)}`,
     `Links_Status: ${input.links.status}`,
     renderFreshnessSection(input.freshness),
@@ -222,7 +229,7 @@ function failureText(input: FreshnessInput): string {
         input.problem === undefined
           ? ""
           : ` The config file ${codeSpan(displayText(input.configFile))} was found but not used: ${inlineText(input.problem)}.`;
-      return `The clawback-hour checkout path is not configured. Set the environment variable CLAWBACK_HOUR_PATH, or create the config file ${codeSpan(displayText(input.configFile))} containing {"clawbackHourPath": "<path>"}.${problem} The check_deadlines call and the link check were skipped.`;
+      return `The clawback-hour checkout path is not configured. Set the environment variable CLAWBACK_HOUR_PATH, or set the Crew app config key clawbackHourPath, or create the config file ${codeSpan(displayText(input.configFile))} containing {"clawbackHourPath": "<path>"}.${problem} The check_deadlines call and the link check were skipped.`;
     }
     case "checkout-not-found":
       return `The setting clawbackHourPath points to ${codeSpan(displayText(input.path))}, which does not exist or is not a directory. The check_deadlines call and the link check were skipped.`;

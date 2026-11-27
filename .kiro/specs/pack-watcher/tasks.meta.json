@@ -538,6 +538,42 @@
         "chatSessionId": "sess_62181289-1af8-4b95-be3a-eb85a8d2101e",
         "timestamp": 1795815816636
       }
+    ],
+    "7.3 Crew-native settings and alerts": [
+      {
+        "executionId": "3fa89a72-3511-42b6-a85d-d627f1f733e9",
+        "chatSessionId": "sess_62181289-1af8-4b95-be3a-eb85a8d2101e",
+        "timestamp": 1795817266726
+      },
+      {
+        "executionId": "3fa89a72-3511-42b6-a85d-d627f1f733e9",
+        "chatSessionId": "sess_62181289-1af8-4b95-be3a-eb85a8d2101e",
+        "timestamp": 1795818072787
+      }
+    ],
+    "7.4 Alert through the agent's final message": [
+      {
+        "executionId": "15b98d6d-1655-4019-b708-b34acfd2161d",
+        "chatSessionId": "sess_62181289-1af8-4b95-be3a-eb85a8d2101e",
+        "timestamp": 1795818787347
+      },
+      {
+        "executionId": "15b98d6d-1655-4019-b708-b34acfd2161d",
+        "chatSessionId": "sess_62181289-1af8-4b95-be3a-eb85a8d2101e",
+        "timestamp": 1795819151130
+      }
+    ],
+    "7.5 Reports survive app updates": [
+      {
+        "executionId": "28a1d826-6c39-4358-bfbd-7963db858085",
+        "chatSessionId": "sess_62181289-1af8-4b95-be3a-eb85a8d2101e",
+        "timestamp": 1795820774399
+      },
+      {
+        "executionId": "28a1d826-6c39-4358-bfbd-7963db858085",
+        "chatSessionId": "sess_62181289-1af8-4b95-be3a-eb85a8d2101e",
+        "timestamp": 1795821039973
+      }
     ]
   }
 }

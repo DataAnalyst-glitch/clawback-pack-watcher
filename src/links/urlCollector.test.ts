@@ -2,7 +2,7 @@ import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { collectPackSources, packFilePath, readPackSources } from "./urlCollector";
+import { collectPackSources, isPackFileAllowed, packFilePath, readPackSources } from "./urlCollector";
 
 let root: string;
 
@@ -122,5 +122,42 @@ describe("readPackSources: success", () => {
 describe("collectPackSources", () => {
   it("ignores status values other than needs-official-url", () => {
     expect(collectPackSources({ meta: { status: "ready" } })).toEqual([]);
+  });
+});
+
+describe("packFile setting (task 7.3)", () => {
+  it("builds a custom relative path under the checkout", () => {
+    expect(packFilePath(root, "data/other.json")).toBe(path.join(root, "data", "other.json"));
+  });
+
+  it("reads the custom file", async () => {
+    await mkdir(path.join(root, "data"), { recursive: true });
+    await writeFile(path.join(root, "data", "other.json"), JSON.stringify({ steps: [{ source: { url: "https://x.gov.in/" } }] }));
+    const result = await readPackSources(root, undefined, "data/other.json");
+    expect(result).toEqual({ kind: "ok", sources: [{ id: "steps[0].source", url: "https://x.gov.in/" }] });
+  });
+
+  it.each(["packages/packs/in.json", "a\\b.json", "./a/b.json", "a/b/../b.json".replace("..", "x")])(
+    "allows %s",
+    (value) => {
+      expect(isPackFileAllowed(value, root)).toBe(true);
+    },
+  );
+
+  it.each([
+    "",
+    "   ",
+    "C:\\x\\in.json",
+    "c:in.json",
+    "\\\\server\\share\\in.json",
+    "/etc/passwd",
+    "\\windows\\x.json",
+    "../in.json",
+    "a/../../in.json",
+    "a\\..\\in.json",
+    "..",
+    "a\0b",
+  ])("rejects %j", (value) => {
+    expect(isPackFileAllowed(value, root)).toBe(false);
   });
 });

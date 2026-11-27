@@ -43,9 +43,17 @@ describe("self-contained run (task 6.10)", () => {
     expect(agent.prompt).toContain(cmd);
     expect(skill).not.toContain("scripts/run.ts");
     expect(agent.prompt).not.toContain("scripts/run.ts");
+    // The final message must copy the [alert] line verbatim (Requirements 3.11, 3.12).
+    for (const text of [skill, agent.prompt as string]) {
+      expect(text).toContain("[alert]");
+      expect(text).toContain("word for word");
+      expect(text).toContain("Never reword the counts");
+      expect(text).toContain("no alert line");
+      expect(text).toContain("~/.kiro/crew/pack-watcher/reports/");
+    }
   });
 
-  it("runs from another cwd and writes into the app's own reports/ folder", async () => {
+  it("runs from another cwd and writes only into the Report_Directory under the home", async () => {
     const appDir = path.join(tmp, "app");
     const elsewhere = path.join(tmp, "elsewhere");
     await mkdir(path.join(appDir, "dist"), { recursive: true });
@@ -58,6 +66,10 @@ describe("self-contained run (task 6.10)", () => {
     // Keep the run away from the real home directory's config file.
     env.HOME = elsewhere;
     env.USERPROFILE = elsewhere;
+    // No app secret means the Gateway client makes no HTTP call, so the run never touches the network.
+    env.KIROCREW_HOME = elsewhere;
+    delete env.KIROCREW_PROXY_SECRET;
+    delete env.KIROCREW_APP_NAME;
     const res = spawnSync(process.execPath, [path.join(appDir, "dist", "run.mjs")], {
       cwd: elsewhere,
       env,
@@ -65,10 +77,18 @@ describe("self-contained run (task 6.10)", () => {
       timeout: 60_000,
     });
 
+    // The injected home is the temporary folder; the real home is never touched.
     // checkout path not configured is a failed run (exit 1), but the Report is still written.
     expect(res.status).toBe(1);
-    const reports = (await readdir(path.join(appDir, "reports"))).filter((f) => f.endsWith("-pack-watch.md"));
+    const alertLines = String(res.stdout).split(/\r?\n/).filter((l) => l.startsWith("[alert] "));
+    expect(alertLines).toHaveLength(1);
+    expect(String(res.stdout)).not.toContain("app secret not found");
+    const reportDir = path.join(elsewhere, ".kiro", "crew", "pack-watcher", "reports");
+    const reports = (await readdir(reportDir)).filter((f) => f.endsWith("-pack-watch.md"));
     expect(reports).toHaveLength(1);
-    expect(await readdir(elsewhere)).toEqual([]);
+    expect(String(res.stdout)).toContain(`~/.kiro/crew/pack-watcher/reports/${reports[0]}`);
+    // Nothing is written to the app folder or the cwd.
+    expect(await readdir(path.join(appDir, "reports"))).toEqual([]);
+    expect(await readdir(elsewhere)).toEqual([".kiro"]);
   }, 90_000);
 });

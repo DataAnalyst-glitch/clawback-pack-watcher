@@ -37,6 +37,11 @@ describe("app.json (Form B)", () => {
     expect(prop).toBeDefined();
     expect(prop).not.toHaveProperty("default");
   });
+  it("declares packFile and country with their defaults", () => {
+    const props = app.setup.configSchema.properties;
+    expect(props.packFile).toMatchObject({ type: "string", default: "packages/packs/in.json" });
+    expect(props.country).toMatchObject({ type: "string", default: "IN" });
+  });
 });
 
 describe("store listing text", () => {

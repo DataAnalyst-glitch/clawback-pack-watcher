@@ -1,15 +1,15 @@
-# Requirements Document
+﻿# Requirements Document
 
 ## Introduction
 
-Pack Watcher is a Kiro Crew app, packaged with an `app.json` manifest per the [Kiro Crew apps documentation](https://kiro.dev/docs/crew/apps/). Once a week, on Monday at 09:00 local time of the computer running Crew, it does two checks on the India pack (`country: "IN"`) and writes one dated Markdown report to `reports/` in this repository.
+Pack Watcher is a Kiro Crew app, packaged with an `app.json` manifest per the [Kiro Crew apps documentation](https://kiro.dev/docs/crew/apps/). Once a week, on Monday at 09:00 local time of the computer running Crew, it does two checks on the India pack (`country: "IN"`) and writes one dated Markdown report to `~/.kiro/crew/pack-watcher/reports/` (the Report_Directory, outside the installed app folder so that a Crew Sync keeps it).
 
 1. **Freshness check.** It calls the `check_deadlines` MCP tool, parses the tool's text output into report rows, and copies the tool's `fresh` or `STALE` verdict into the report. The tool decides using a fixed 90-day threshold inside the MCP server. Pack Watcher never recomputes it. `check_deadlines` makes no network calls.
 2. **Link check.** It reads `packages/packs/in.json` from the clawback-hour checkout, collects every source `url`, and sends one read-only GET to each unique URL. It reports each link as OK, REDIRECT, BROKEN, UNREACHABLE, or NOT FETCHED. For a REDIRECT it shows the HTTP status code and the `Location` header value as received, so the maintainer can update the pack. The `Location` value is display text only and is never requested.
 
 The link check exists because of a real miss. On 26 November 2026 a 404 on an official NPCI page was found by hand (clawback-hour `docs/FRICTION_LOG.md`, entry F-076). The weekly link check finds such cases without a person having to stumble on them. At the time of writing the India pack has 5 unique source URLs. That count is an observation, not a limit.
 
-The app is read-only with respect to the pack. It does not modify the pack, call write tools on it, or control sessions. Its only network traffic is the GET requests to URLs found in the pack. A Kiro hook blocks agent file writes outside this repository, above all into the clawback-hour checkout. Inside the repository, normal development edits are allowed. The watcher's own permissions, not the hook, limit what the watcher writes, which is `reports/` only. A GitHub Actions workflow runs `npm test`, including property-based tests for the output parser and the pure link-check functions. The app declares least-privilege permissions, which users review in the trust dialog on install.
+The app is read-only with respect to the pack. It does not modify the pack, call write tools on it, or control sessions. Its only network traffic is the GET requests to URLs found in the pack. A Kiro hook blocks agent file writes outside this repository, above all into the clawback-hour checkout. Inside the repository, normal development edits are allowed. The watcher's own permissions, not the hook, limit what the watcher writes, which is the Report_Directory only. A GitHub Actions workflow runs `npm test`, including property-based tests for the output parser and the pure link-check functions. The app declares least-privilege permissions, which users review in the trust dialog on install.
 
 A Crew dashboard page, the Freshness board, shows the latest report. It has the lowest priority. Every other requirement can be satisfied without it, and it is built last.
 
@@ -40,8 +40,14 @@ The workspace is `c:\Users\ADMIN\Documents\clawback-pack-watcher` on Windows. Th
 - **Freshness_Status**: The status of the Freshness section of a Report: `ok` or a value beginning with `failed:`.
 - **Links_Status**: The status of the Links section of a Report: `ok`, `skipped: <reason>`, or a value beginning with `failed:`. The sandbox failure value is "failed: pack file not readable by the sandbox". The link check failure value is "failed: link check error".
 - **Crew_Sandbox**: The restricted environment in which Crew runs the app, limited to the Permissions_Block.
-- **Report_Directory**: The `reports/` directory at the root of this repository (the workspace root).
-- **Checkout_Path**: The absolute path of a local clawback-hour checkout, resolved at the start of a run in this order: (1) the environment variable `CLAWBACK_HOUR_PATH`, when it is set and not empty; (2) the key `clawbackHourPath` in the Checkout_Config_File. The Manifest setting `clawbackHourPath` is informational and is not read by a run.
+- **Report_Directory**: The folder `<os.homedir()>/.kiro/crew/pack-watcher/reports/` (shown as `~/.kiro/crew/pack-watcher/reports/`), next to the Checkout_Config_File. It lies outside the installed app folder, so a Crew Sync never removes Reports. THE Pack_Watcher creates it, including missing parent folders, when it does not exist. The `reports/` folder of this repository is no longer written by runs.
+- **Checkout_Path**: The absolute path of a local clawback-hour checkout, resolved at the start of a run in this order: (1) the environment variable `CLAWBACK_HOUR_PATH`, when it is set and not empty; (2) the key `clawbackHourPath` in the Crew_App_Config; (3) the key `clawbackHourPath` in the Checkout_Config_File.
+- **Gateway**: The local Crew HTTP service at `http://localhost:5476` (the port comes from the environment variable `KIROCREW_PORT` when set).
+- **Crew_App_Config**: The configuration object of this app stored by the Gateway and read with `GET /api/apps/clawback-pack-watcher/config`. Its keys are declared in `setup.configSchema` of the Manifest: `clawbackHourPath`, `packFile`, and `country`.
+- **Pack_File_Setting**: The Crew_App_Config key `packFile`: a path relative to the Checkout_Path, default `packages/packs/in.json`.
+- **Country_Setting**: The Crew_App_Config key `country`: a string, default `IN`. It is the `country` input of `check_deadlines` and the country label of the Report.
+- **Alert_Line**: The single stdout line of a run that starts with `[alert] `: the Run_Notification text, `all clear: <report file name>`, or `run failed: report not written`. The final message of the cron agent repeats it, and the dashboard bell shows that message.
+- **Run_Notification**: One plain-text message that Pack_Watcher sends to the Crew dashboard with `POST /api/send-message` after a run (Requirement 3 criteria 7 to 10). Its text is also the body of the Alert_Line.
 - **Checkout_Config_File**: The JSON file `.kiro/crew/pack-watcher.json` in the home directory of the user running Crew (resolved with `os.homedir()`, never from the working directory), containing `{"clawbackHourPath": "<path>"}`. It lies outside the installed app folder so that Crew's app sync never removes it.
 - **MCP_Server**: The clawback-hour pack-validator server, started with the command `node --import tsx mcp/pack-validator/src/server.ts` and the working directory set to the Checkout_Path.
 - **Weekly_Job**: The Crew cron job, owned by Pack_Watcher, that starts a run every Monday at 09:00 local time of the computer running Crew.
@@ -99,6 +105,7 @@ The workspace is `c:\Users\ADMIN\Documents\clawback-pack-watcher` on Windows. Th
 6. THE Permissions_Block SHALL declare `storage` access limited to writing Reports to the Report_Directory.
 7. THE Permissions_Block SHALL omit `api` and `events` entries that no requirement in this document needs.
 8. THE Pack_Watcher SHALL NOT claim in the Manifest, the README, or a Report that `check_deadlines` makes network calls, because it makes none.
+9. THE Pack_Watcher SHALL send, besides the Link_Check GET requests, only calls to the Gateway on the loopback address (Requirement 4 criteria 10 to 12 and Requirement 3 criterion 10). The Manifest reference documents `network` only for outbound access and lists no permission for the Gateway, so no extra permission is declared (verify at install, see the design).
 
 ### Requirement 3: Weekly schedule
 
@@ -112,6 +119,15 @@ The workspace is `c:\Users\ADMIN\Documents\clawback-pack-watcher` on Windows. Th
 4. IF a run is still in progress when the Weekly_Job fires, THEN THE Pack_Watcher SHALL skip the new run and record the skip in the Crew job state.
 5. THE Pack_Watcher SHALL manage only the cron job it created.
 6. WHEN a run starts, finishes, or fails, THE Pack_Watcher SHALL show the matching running, finished, or failed state through the Report file and the agent session output (the console reporter). The Crew SDK documents no call to set a run state, so THE Pack_Watcher SHALL call no such API.
+7. WHEN a run ends, THE Pack_Watcher SHALL print exactly one Alert_Line on stdout, which is the primary alert. WHEN the Report has at least one source with status `STALE`, at least one link with the Link_Result `BROKEN`, `UNREACHABLE`, or `REDIRECT`, or a Freshness_Status or Links_Status that begins with `failed:`, THE Alert_Line SHALL be `[alert] ` followed by the Run_Notification text of criterion 8. Reason: the Crew run of 28 Nov 03:53 logged "[gateway] app secret not found", and the owner found no `.app_secret` file anywhere under `~/.kiro/crew` for this app, so a cron script cannot call the Crew API, while the final message of the cron agent already appears in the dashboard bell.
+8. THE text of the Run_Notification SHALL be one line of fewer than 500 characters that states the Run_Date, the number of STALE, BROKEN, UNREACHABLE, and REDIRECT results, and the Report file name (for example "Pack Watcher 2026-11-28: 2 STALE, 1 BROKEN, 0 UNREACHABLE, 1 REDIRECT. Report: ~/.kiro/crew/pack-watcher/reports/2026-11-28-pack-watch.md"), and for a failed section SHALL name that section and its failed status. THE text SHALL contain no URL from the Pack_File, no Location_Value, and no secret or token.
+9. WHEN a run has no STALE source, no BROKEN, UNREACHABLE, or REDIRECT link, and no status beginning with `failed:`, THE Pack_Watcher SHALL print the Alert_Line `[alert] all clear: <report file name>`.
+10. WHERE the Gateway secret is available, THE Pack_Watcher SHALL also send the Run_Notification with `POST /api/send-message` and the JSON body `{"text": "<text>"}`, authenticated as stated in Requirement 4 criterion 12. IF the secret is unavailable, THEN THE Pack_Watcher SHALL skip this call without a console error line. IF the Gateway cannot be reached, answers with an error status (including 401), or does not answer within 5 seconds, THEN THE Pack_Watcher SHALL NOT fail the run and SHALL NOT change or withhold the Report or the Alert_Line.
+11. IF the Report could not be written, THEN THE Pack_Watcher SHALL still print one Alert_Line that states the failure in place of a report file name, for example `[alert] run failed: report not written`.
+12. THE Alert_Line SHALL be printed whether or not the Report write or the Gateway call succeeds, SHALL contain no newline, and SHALL be the only stdout line that starts with `[alert] `.
+13. WHEN the pack-watcher-agent finishes a run, THE final message of the agent SHALL start with the Alert_Line copied word for word from the stdout of the script, followed by one short sentence, and THE agent SHALL NOT reword the counts.
+14. IF the stdout of the script has no Alert_Line, THEN THE final message of the agent SHALL say that the run produced no alert line and SHALL quote the last stdout line.
+15. IF a run starts while another run is still in progress, THEN THE Pack_Watcher SHALL print the single Alert_Line `[alert] run skipped: a previous run is still in progress`, write no Report, and end the run without a crash.
 
 ### Requirement 4: Clawback-hour checkout setting and MCP server start
 
@@ -119,14 +135,19 @@ The workspace is `c:\Users\ADMIN\Documents\clawback-pack-watcher` on Windows. Th
 
 #### Acceptance Criteria
 
-1. THE Pack_Watcher SHALL resolve the Checkout_Path at the start of each run from the environment variable `CLAWBACK_HOUR_PATH` first and, when that variable is unset or empty, from the string value of the key `clawbackHourPath` in the Checkout_Config_File. THE Manifest SHALL keep the documented setting `clawbackHourPath` with no default value as informational only. Reason: the first run through Crew (28 Nov 03:06) failed with "failed: checkout path not configured" because the Crew documentation gives no way to pass app settings to a cron agent, so neither the setting nor the environment variable reached the run.
+1. THE Pack_Watcher SHALL resolve the Checkout_Path at the start of each run from the first of these three sources that supplies a non-empty string: (1) the environment variable `CLAWBACK_HOUR_PATH`, (2) the key `clawbackHourPath` in the Crew_App_Config, (3) the key `clawbackHourPath` in the Checkout_Config_File. THE Manifest SHALL declare `clawbackHourPath` in `setup.configSchema` with no default value. Reason: the first run through Crew (28 Nov 03:06) failed with "failed: checkout path not configured" because the Crew documentation gives no way to pass app settings to a cron agent, so neither the setting nor the environment variable reached the run.
 2. WHEN a run starts and the Checkout_Path is set and is an existing directory, THE Pack_Watcher SHALL start the MCP_Server with the command `node --import tsx mcp/pack-validator/src/server.ts` and the working directory set to the Checkout_Path.
-3. IF a run starts and neither the environment variable `CLAWBACK_HOUR_PATH` nor the Checkout_Config_File supplies a Checkout_Path, THEN THE Pack_Watcher SHALL skip the `check_deadlines` call and the Link_Check, and write a dated Report whose Freshness_Status and Links_Status are both "failed: checkout path not configured" and whose message names both sources: the environment variable `CLAWBACK_HOUR_PATH` and the full path of the Checkout_Config_File.
+3. IF a run starts and none of the environment variable `CLAWBACK_HOUR_PATH`, the Crew_App_Config, and the Checkout_Config_File supplies a Checkout_Path, THEN THE Pack_Watcher SHALL skip the `check_deadlines` call and the Link_Check, and write a dated Report whose Freshness_Status and Links_Status are both "failed: checkout path not configured" and whose message names all three sources: the environment variable `CLAWBACK_HOUR_PATH`, the Crew_App_Config key `clawbackHourPath`, and the full path of the Checkout_Config_File.
 4. IF a run starts and the Checkout_Path does not exist or is not a directory, THEN THE Pack_Watcher SHALL skip the `check_deadlines` call and the Link_Check, and write a dated Report whose Freshness_Status and Links_Status are both "failed: checkout path not found" and that contains the configured path.
 5. IF the MCP_Server fails to start or exits before returning a result, THEN THE Pack_Watcher SHALL treat the failure as an unavailable tool (see Requirement 9).
 6. THE Pack_Watcher SHALL accept a Checkout_Path written with Windows drive letters and backslashes.
 7. IF the Checkout_Config_File exists but cannot be read, is not valid JSON, or has a `clawbackHourPath` value that is not a string, THEN THE Pack_Watcher SHALL treat the Checkout_Path as not configured, write the Report of criterion 3 with the message additionally naming the Checkout_Config_File and the problem found, and end the run without a crash.
 8. THE Pack_Watcher SHALL resolve the Checkout_Config_File from `os.homedir()` and SHALL NOT resolve it from the working directory.
+9. WHEN a run starts, THE Pack_Watcher SHALL read the Pack_File_Setting and the Country_Setting from the Crew_App_Config, and SHALL use `packages/packs/in.json` and `IN` for a value that is absent or not a string.
+10. IF the Gateway cannot be reached, returns an error status, does not answer within 5 seconds, or returns a body that holds no configuration object, THEN THE Pack_Watcher SHALL skip the Crew_App_Config as a source, SHALL NOT fail the run because of that error, and SHALL write one console line that names the problem.
+11. WHERE the Crew_App_Config returns the settings either as the object itself or inside a `config` key, THE Pack_Watcher SHALL read the settings from either form and SHALL ignore any other shape.
+12. WHEN the Pack_Watcher reads the Crew_App_Config, THE Pack_Watcher SHALL obtain the secret of the app from the environment variable `KIROCREW_PROXY_SECRET` when `KIROCREW_APP_NAME` equals `clawback-pack-watcher`, and otherwise from the file `apps/clawback-pack-watcher/.app_secret` under the directory named by `KIROCREW_HOME` (default `<os.homedir()>/.kiro/crew`), SHALL exchange it for a token (`POST /api/apps/clawback-pack-watcher/token` with the header `X-App-Secret`), and SHALL authenticate later Gateway calls with the cookie `mc_token_<port>=<token>`, where `<port>` is the Gateway port.
+13. IF the secret is missing or empty, or the token exchange fails, THEN THE Pack_Watcher SHALL treat the Crew_App_Config as unavailable under criterion 10.
 
 ### Requirement 5: Obtain source data from check_deadlines
 
@@ -134,7 +155,7 @@ The workspace is `c:\Users\ADMIN\Documents\clawback-pack-watcher` on Windows. Th
 
 #### Acceptance Criteria
 
-1. WHEN a run starts with a valid Checkout_Path, THE Pack_Watcher SHALL call `check_deadlines` exactly once with the input `{"country": "IN", "today": "<Run_Date>"}`.
+1. WHEN a run starts with a valid Checkout_Path, THE Pack_Watcher SHALL call `check_deadlines` exactly once with the input `{"country": "<Country_Setting>", "today": "<Run_Date>"}`, where the Country_Setting is `IN` unless the Crew_App_Config sets another value. The Country_Setting only selects the `country` input and the Report label. The Pack_File is chosen by the Pack_File_Setting alone.
 2. THE Pack_Watcher SHALL call no MCP tool other than `check_deadlines`.
 3. THE Pack_Watcher SHALL obtain source ages and freshness status only through the Tool_Output.
 4. THE Pack_Watcher SHALL leave the India_Pack files unchanged.
@@ -185,6 +206,7 @@ The workspace is `c:\Users\ADMIN\Documents\clawback-pack-watcher` on Windows. Th
 8. THE Pack_Watcher SHALL never overwrite, edit, or delete an earlier Report.
 9. FOR ALL runs whose Tool_Output and Link_Check outcomes are the same, THE Report body, apart from the Run_Date and generation timestamp, SHALL be identical.
 10. THE Report SHALL show the Freshness_Status and the Links_Status.
+11. WHEN a run writes a Report, THE Pack_Watcher SHALL create the Report_Directory, including missing parent folders, if it does not exist, SHALL resolve it from `os.homedir()` and never from the working directory or the app folder, and SHALL write no Report into the `reports/` folder of this repository or of the installed app folder.
 
 ### Requirement 9: Failure handling
 
@@ -213,7 +235,7 @@ The workspace is `c:\Users\ADMIN\Documents\clawback-pack-watcher` on Windows. Th
 #### Acceptance Criteria
 
 1. THE Pack_Watcher SHALL write files only inside the Report_Directory.
-2. THE Pack_Watcher SHALL send no network request other than the GET requests of the Link_Check to Unique_URLs found in the Pack_File.
+2. THE Pack_Watcher SHALL send no network request other than the GET requests of the Link_Check to Unique_URLs found in the Pack_File and the calls to the Gateway of Requirement 4 criteria 10 to 12 and Requirement 3 criterion 10.
 3. THE Pack_Watcher SHALL not start, steer, or stop any Crew session.
 4. THE Pack_Watcher SHALL not invoke the `clawback-pack-builder` power.
 5. THE Pack_Watcher SHALL not write to the Checkout_Path.
@@ -228,7 +250,7 @@ The workspace is `c:\Users\ADMIN\Documents\clawback-pack-watcher` on Windows. Th
 
 1. THE Pack_Watcher SHALL provide the Read_Only_Guard as a Kiro hook file in `.kiro/hooks/` in this repository.
 2. THE Read_Only_Guard SHALL use the trigger `PreToolUse` with a matcher that selects every Write_Tool.
-3. WHEN a Write_Tool call targets a path that resolves inside the Workspace_Root, THE Read_Only_Guard SHALL exit with code 0 and allow the call, including paths under `.kiro/specs/`, `.kiro/steering/`, `docs/`, `reports/`, source folders, and `app.json`.
+3. WHEN a Write_Tool call targets a path that resolves inside the Workspace_Root, THE Read_Only_Guard SHALL exit with code 0 and allow the call, including paths under `.kiro/specs/`, `.kiro/steering/`, `docs/`, `reports/`, source folders, and `app.json`. Criterion 16 adds the one allowed folder outside the Workspace_Root. Requirement 11 criterion 16 adds the one allowed folder outside the Workspace_Root.
 4. WHEN a Write_Tool call targets a path that resolves outside the Workspace_Root, including any path inside the Checkout_Path, THE Read_Only_Guard SHALL exit with code 2 and block the call.
 5. WHEN a `smart_relocate` call is made, THE Read_Only_Guard SHALL check both the source path and the destination path and block the call if either is outside the Workspace_Root.
 6. WHEN the Read_Only_Guard receives a path, THE Read_Only_Guard SHALL resolve it against the Workspace_Root if it is relative, convert backslashes to forward slashes, and remove `.` and `..` segments before comparing it with the Workspace_Root.
@@ -241,6 +263,7 @@ The workspace is `c:\Users\ADMIN\Documents\clawback-pack-watcher` on Windows. Th
 13. WHEN the Read_Only_Guard blocks a call, THE Read_Only_Guard SHALL write to stderr a message that contains the normalized path, the Workspace_Root, and the sentence "Pack Watcher guard: writes outside this repository are blocked."
 14. THE Read_Only_Guard SHALL write nothing to stdout other than a permission decision when it allows a call.
 15. THE Pack_Watcher SHALL limit what the watcher writes to the Report_Directory through the app's own permissions (Requirement 2 and Requirement 10), not through the Read_Only_Guard.
+16. WHEN a Write_Tool call targets a path that resolves inside the Report_Directory (home directory from `os.homedir()`), THE Read_Only_Guard SHALL exit with code 0 and allow the call, and every other path outside the Workspace_Root SHALL remain blocked under criteria 4 to 11.
 
 ### Requirement 12: Continuous integration
 
@@ -317,7 +340,7 @@ The workspace is `c:\Users\ADMIN\Documents\clawback-pack-watcher` on Windows. Th
 
 #### Acceptance Criteria
 
-1. WHEN a run starts with a valid Checkout_Path, THE Pack_Watcher SHALL read the Pack_File, which is `packages/packs/in.json` under the Checkout_Path, in read-only mode.
+1. WHEN a run starts with a valid Checkout_Path, THE Pack_Watcher SHALL read the Pack_File, which is the Pack_File_Setting resolved under the Checkout_Path (default `packages/packs/in.json`), in read-only mode.
 2. THE Pack_Watcher SHALL collect the `url` of every Pack_Source in the Pack_File.
 3. THE Pack_Watcher SHALL reduce the collected URLs to Unique_URLs, keeping the order of first appearance.
 4. THE Pack_Watcher SHALL record for each Unique_URL the ids of all Pack_Sources that carry it.
@@ -331,6 +354,7 @@ The workspace is `c:\Users\ADMIN\Documents\clawback-pack-watcher` on Windows. Th
 12. WHEN the Links_Status is "failed: pack file not readable by the sandbox", THE Pack_Watcher SHALL stop the Link_Check section, send no GET request, and show in the Links section the sentence "No URL list was used because the Pack_File could not be read."
 13. THE Pack_Watcher SHALL obtain Unique_URLs only from the Pack_File and SHALL NOT take URLs from any other source, including a built-in list, earlier Reports, the README, a cache, or a guess.
 14. WHEN the Links_Status is any failure, THE Pack_Watcher SHALL still write the Freshness section from the `check_deadlines` result, as stated in Requirement 9 criterion 13.
+15. IF the Pack_File_Setting is an absolute path (including a drive letter, UNC, or leading separator) or contains a `..` segment, THEN THE Pack_Watcher SHALL read no file, send no GET request, and set the Links_Status to "failed: pack file path not allowed" with the value found, and SHALL still write the Freshness section.
 
 ### Requirement 17: Fetch each unique URL once, read-only
 
@@ -458,7 +482,7 @@ The workspace is `c:\Users\ADMIN\Documents\clawback-pack-watcher` on Windows. Th
 
 1. `minKiroCrewVersion` stays a placeholder (Requirement 15). The owner fills it with the Crew version installed on the owner's PC. No version is guessed.
 2. Notifications beyond the Report file and the agent session output are out of scope.
-3. Read_Only_Guard scope: blocks writes outside the Workspace_Root, above all into the clawback-hour checkout. Development edits inside the repository are allowed. The watcher's own permissions limit the watcher to `reports/`.
+3. Read_Only_Guard scope: blocks writes outside the Workspace_Root, above all into the clawback-hour checkout. Development edits inside the repository are allowed. The watcher's own permissions limit the watcher to the Report_Directory, which the guard also allows (Requirement 11 criterion 16).
 4. Network: `check_deadlines` makes no calls. The Link_Check needs read-only GETs, so `permissions.network` is `true`, the narrowest value the Manifest supports.
 5. Redirects are not followed. A 3xx response gets its own Link_Result `REDIRECT`, is shown with its status code and its Location_Value, and is not counted as `OK`. The Location_Value is display text only and is never requested.
 6. `permissions.network` is `true`, and the rule that only Pack_File URLs are requested is enforced in code (Requirement 17 criterion 8) and by tests (Requirement 13 criterion 19).

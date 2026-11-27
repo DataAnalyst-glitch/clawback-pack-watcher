@@ -37,6 +37,16 @@
         "clawbackHourPath": {
           "type": "string",
           "description": "Absolute path to the local clawback-hour checkout."
+        },
+        "packFile": {
+          "type": "string",
+          "default": "packages/packs/in.json",
+          "description": "Pack file to check, relative to the checkout. No drive letter, leading separator or .. segment."
+        },
+        "country": {
+          "type": "string",
+          "default": "IN",
+          "description": "Country code passed to check_deadlines."
         }
       }
     }

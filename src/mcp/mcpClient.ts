@@ -35,6 +35,8 @@ export interface CallCheckDeadlinesOptions {
   checkoutPath: string;
   /** Run_Date, YYYY-MM-DD. */
   runDate: string;
+  /** `country` input of the tool. Defaults to "IN". */
+  country?: string;
   timeoutMs?: number;
   spawn?: McpSpawn;
 }
@@ -74,6 +76,7 @@ function extractText(result: unknown): { text: string; isError: boolean } {
  */
 export function callCheckDeadlines(options: CallCheckDeadlinesOptions): Promise<McpResult> {
   const { checkoutPath, runDate } = options;
+  const country = options.country ?? "IN";
   const timeoutMs = options.timeoutMs ?? MCP_TIMEOUT_MS;
   const spawnFn = options.spawn ?? defaultSpawn;
 
@@ -156,7 +159,7 @@ export function callCheckDeadlines(options: CallCheckDeadlinesOptions): Promise<
           jsonrpc: "2.0",
           id: 2,
           method: "tools/call",
-          params: { name: TOOL_NAME, arguments: { country: "IN", today: runDate } },
+          params: { name: TOOL_NAME, arguments: { country, today: runDate } },
         });
       } else if (msg.id === 2) {
         if (msg.error) {
