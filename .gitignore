@@ -6,5 +6,4 @@ coverage/
 .env.*
 .DS_Store
 Thumbs.db
-*-out.txttest-out.txt
-tc-out.txt
+*-out.txt
