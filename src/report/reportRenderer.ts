@@ -152,6 +152,13 @@ function displayText(text: string): string {
   return text.replace(/[\u0000-\u001f\u007f-\u009f]/gu, "?");
 }
 
+/** Turns free text into one line of plain Markdown text: line breaks become spaces and Markdown control characters are escaped. */
+function inlineText(text: string): string {
+  return text
+    .replace(/[\u0000-\u001f\u007f-\u009f\u2028\u2029]+/gu, " ")
+    .replace(/[\\`*_{}\[\]<>()#+!|~&-]/g, "\\$&");
+}
+
 /** Renders one complete Report as Markdown. The same inputs give the same text, apart from the Generated line. */
 export function renderReport(input: RenderInput): string {
   return [
@@ -194,7 +201,7 @@ function failureText(input: FreshnessInput): string {
         fence(input.rawText),
       ].join("\n");
     case "parse-failure": {
-      const lines = [`The tool output did not match the expected format: ${input.reason}`];
+      const lines = [`The tool output did not match the expected format: ${inlineText(input.reason)}`];
       if (input.offendingLine !== undefined) {
         const where = input.lineNumber !== undefined ? ` (line ${input.lineNumber})` : "";
         lines.push("", `First offending line${where}:`, "", fence(input.offendingLine));
@@ -210,7 +217,7 @@ function failureText(input: FreshnessInput): string {
     case "checkout-not-configured":
       return "The setting clawbackHourPath is not set. Set it to the local clawback-hour checkout. The check_deadlines call and the link check were skipped.";
     case "checkout-not-found":
-      return `The setting clawbackHourPath points to ${codeSpan(input.path)}, which does not exist or is not a directory. The check_deadlines call and the link check were skipped.`;
+      return `The setting clawbackHourPath points to ${codeSpan(displayText(input.path))}, which does not exist or is not a directory. The check_deadlines call and the link check were skipped.`;
     case "permission-denied":
       return ["An action was outside the app's permissions and was aborted. Details:", "", fence(input.message)].join("\n");
   }

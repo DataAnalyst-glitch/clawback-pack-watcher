@@ -1,0 +1,35 @@
+{
+  "name": "clawback-pack-watcher",
+  "version": "0.1.0",
+  "displayName": "Clawback Pack Watcher",
+  "description": "Weekly freshness and link check for the Clawback Hour India pack.",
+  "minKiroCrewVersion": "UNFILLED",
+  "agents": ["agents/pack-watcher-agent.json"],
+  "crons": [
+    {
+      "name": "weekly-pack-watch",
+      "cron_expr": "30 3 * * 1",
+      "message": "Run the weekly Pack Watcher check for the India pack.",
+      "agent": "pack-watcher-agent"
+    }
+  ],
+  "permissions": {
+    "mcpTools": ["check_deadlines"],
+    "storage": true,
+    "cron": true,
+    "network": true
+  },
+  "setup": {
+    "configSchema": {
+      "type": "object",
+      "properties": {
+        "clawbackHourPath": {
+          "type": "string",
+          "description": "Absolute path to the local clawback-hour checkout."
+        }
+      }
+    }
+  },
+  "lifecycle": "gateway",
+  "resources": "gateway"
+}

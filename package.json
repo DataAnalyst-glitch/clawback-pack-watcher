@@ -6,7 +6,8 @@
   "description": "Weekly freshness and link check for the Clawback Hour India pack.",
   "scripts": {
     "test": "vitest --run",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "check:release": "node --import tsx scripts/checkRelease.ts"
   },
   "engines": {
     "node": ">=20"
@@ -16,6 +17,7 @@
     "fast-check": "^4.11.0",
     "tsx": "^4.23.15",
     "typescript": "^7.0.2",
-    "vitest": "^5.1.2"
+    "vitest": "^5.1.2",
+    "yaml": "^2.9.1"
   }
 }

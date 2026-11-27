@@ -11,6 +11,10 @@
     "2.5 Write the pack-only URL property tests (theme c: requests are always a subset of the pack's URLs)": {
       "status": "passed",
       "lastRunTimestamp": 1795804666837
+    },
+    "4.2 Write the \"writes are safe\" property tests (theme e: reports never overwritten)": {
+      "status": "passed",
+      "lastRunTimestamp": 1795805443317
     }
   },
   "executionHistory": {
@@ -182,6 +186,287 @@
         "executionId": "d129ec13-2b08-405b-ada1-a5000f0619af",
         "chatSessionId": "sess_a690d2fe-1ec9-4c71-94ca-d45ab81d740a",
         "timestamp": 1795804792289
+      }
+    ],
+    "3.1 Implement the report writer": [
+      {
+        "executionId": "7630ff3b-923e-4470-8965-883c31d7ecd7",
+        "chatSessionId": "sess_7d250b1d-9960-4d16-a1ae-885f33fd3662",
+        "timestamp": 1795805205151
+      },
+      {
+        "executionId": "7630ff3b-923e-4470-8965-883c31d7ecd7",
+        "chatSessionId": "sess_7d250b1d-9960-4d16-a1ae-885f33fd3662",
+        "timestamp": 1795805217215
+      },
+      {
+        "executionId": "7630ff3b-923e-4470-8965-883c31d7ecd7",
+        "chatSessionId": "sess_7d250b1d-9960-4d16-a1ae-885f33fd3662",
+        "timestamp": 1795805340332
+      }
+    ],
+    "3.2 Implement the MCP client": [
+      {
+        "executionId": "7630ff3b-923e-4470-8965-883c31d7ecd7",
+        "chatSessionId": "sess_7d250b1d-9960-4d16-a1ae-885f33fd3662",
+        "timestamp": 1795805205285
+      },
+      {
+        "executionId": "7630ff3b-923e-4470-8965-883c31d7ecd7",
+        "chatSessionId": "sess_7d250b1d-9960-4d16-a1ae-885f33fd3662",
+        "timestamp": 1795805217836
+      },
+      {
+        "executionId": "7630ff3b-923e-4470-8965-883c31d7ecd7",
+        "chatSessionId": "sess_7d250b1d-9960-4d16-a1ae-885f33fd3662",
+        "timestamp": 1795805340683
+      }
+    ],
+    "3.3 Implement the run orchestrator": [
+      {
+        "executionId": "7630ff3b-923e-4470-8965-883c31d7ecd7",
+        "chatSessionId": "sess_7d250b1d-9960-4d16-a1ae-885f33fd3662",
+        "timestamp": 1795805205441
+      },
+      {
+        "executionId": "7630ff3b-923e-4470-8965-883c31d7ecd7",
+        "chatSessionId": "sess_7d250b1d-9960-4d16-a1ae-885f33fd3662",
+        "timestamp": 1795805346500
+      },
+      {
+        "executionId": "7630ff3b-923e-4470-8965-883c31d7ecd7",
+        "chatSessionId": "sess_7d250b1d-9960-4d16-a1ae-885f33fd3662",
+        "timestamp": 1795805530357
+      }
+    ],
+    "3.4 Escape newlines and Markdown control text in parse-failure reasons and checkout paths": [
+      {
+        "executionId": "7630ff3b-923e-4470-8965-883c31d7ecd7",
+        "chatSessionId": "sess_7d250b1d-9960-4d16-a1ae-885f33fd3662",
+        "timestamp": 1795805205543
+      },
+      {
+        "executionId": "7630ff3b-923e-4470-8965-883c31d7ecd7",
+        "chatSessionId": "sess_7d250b1d-9960-4d16-a1ae-885f33fd3662",
+        "timestamp": 1795805347286
+      },
+      {
+        "executionId": "7630ff3b-923e-4470-8965-883c31d7ecd7",
+        "chatSessionId": "sess_7d250b1d-9960-4d16-a1ae-885f33fd3662",
+        "timestamp": 1795805531346
+      }
+    ],
+    "4.1 Implement the Read_Only_Guard script and hook file": [
+      {
+        "executionId": "7630ff3b-923e-4470-8965-883c31d7ecd7",
+        "chatSessionId": "sess_7d250b1d-9960-4d16-a1ae-885f33fd3662",
+        "timestamp": 1795805205669
+      },
+      {
+        "executionId": "7630ff3b-923e-4470-8965-883c31d7ecd7",
+        "chatSessionId": "sess_7d250b1d-9960-4d16-a1ae-885f33fd3662",
+        "timestamp": 1795805218497
+      },
+      {
+        "executionId": "7630ff3b-923e-4470-8965-883c31d7ecd7",
+        "chatSessionId": "sess_7d250b1d-9960-4d16-a1ae-885f33fd3662",
+        "timestamp": 1795805340931
+      }
+    ],
+    "4.2 Write the \"writes are safe\" property tests (theme e: reports never overwritten)": [
+      {
+        "executionId": "7630ff3b-923e-4470-8965-883c31d7ecd7",
+        "chatSessionId": "sess_7d250b1d-9960-4d16-a1ae-885f33fd3662",
+        "timestamp": 1795805205795
+      },
+      {
+        "executionId": "7630ff3b-923e-4470-8965-883c31d7ecd7",
+        "chatSessionId": "sess_7d250b1d-9960-4d16-a1ae-885f33fd3662",
+        "timestamp": 1795805347941
+      },
+      {
+        "executionId": "7630ff3b-923e-4470-8965-883c31d7ecd7",
+        "chatSessionId": "sess_7d250b1d-9960-4d16-a1ae-885f33fd3662",
+        "timestamp": 1795805531667
+      }
+    ],
+    "5.1 Create the CI workflow": [
+      {
+        "executionId": "7630ff3b-923e-4470-8965-883c31d7ecd7",
+        "chatSessionId": "sess_7d250b1d-9960-4d16-a1ae-885f33fd3662",
+        "timestamp": 1795805205908
+      },
+      {
+        "executionId": "7630ff3b-923e-4470-8965-883c31d7ecd7",
+        "chatSessionId": "sess_7d250b1d-9960-4d16-a1ae-885f33fd3662",
+        "timestamp": 1795805219128
+      },
+      {
+        "executionId": "7630ff3b-923e-4470-8965-883c31d7ecd7",
+        "chatSessionId": "sess_7d250b1d-9960-4d16-a1ae-885f33fd3662",
+        "timestamp": 1795805341172
+      }
+    ],
+    "5.2 Add the CI badge to the README": [
+      {
+        "executionId": "7630ff3b-923e-4470-8965-883c31d7ecd7",
+        "chatSessionId": "sess_7d250b1d-9960-4d16-a1ae-885f33fd3662",
+        "timestamp": 1795805206008
+      },
+      {
+        "executionId": "7630ff3b-923e-4470-8965-883c31d7ecd7",
+        "chatSessionId": "sess_7d250b1d-9960-4d16-a1ae-885f33fd3662",
+        "timestamp": 1795805348627
+      },
+      {
+        "executionId": "7630ff3b-923e-4470-8965-883c31d7ecd7",
+        "chatSessionId": "sess_7d250b1d-9960-4d16-a1ae-885f33fd3662",
+        "timestamp": 1795805532568
+      }
+    ],
+    "5.3 Checkpoint - Ensure all tests pass": [
+      {
+        "executionId": "7630ff3b-923e-4470-8965-883c31d7ecd7",
+        "chatSessionId": "sess_7d250b1d-9960-4d16-a1ae-885f33fd3662",
+        "timestamp": 1795805206107
+      },
+      {
+        "executionId": "7630ff3b-923e-4470-8965-883c31d7ecd7",
+        "chatSessionId": "sess_7d250b1d-9960-4d16-a1ae-885f33fd3662",
+        "timestamp": 1795805537754
+      },
+      {
+        "executionId": "7630ff3b-923e-4470-8965-883c31d7ecd7",
+        "chatSessionId": "sess_7d250b1d-9960-4d16-a1ae-885f33fd3662",
+        "timestamp": 1795805642577
+      }
+    ],
+    "6.1 Create `app.json`": [
+      {
+        "executionId": "7630ff3b-923e-4470-8965-883c31d7ecd7",
+        "chatSessionId": "sess_7d250b1d-9960-4d16-a1ae-885f33fd3662",
+        "timestamp": 1795805206209
+      },
+      {
+        "executionId": "7630ff3b-923e-4470-8965-883c31d7ecd7",
+        "chatSessionId": "sess_7d250b1d-9960-4d16-a1ae-885f33fd3662",
+        "timestamp": 1795805648268
+      },
+      {
+        "executionId": "7630ff3b-923e-4470-8965-883c31d7ecd7",
+        "chatSessionId": "sess_7d250b1d-9960-4d16-a1ae-885f33fd3662",
+        "timestamp": 1795805716244
+      }
+    ],
+    "6.2 Create the agent and skill, and bind the Crew state reporting": [
+      {
+        "executionId": "7630ff3b-923e-4470-8965-883c31d7ecd7",
+        "chatSessionId": "sess_7d250b1d-9960-4d16-a1ae-885f33fd3662",
+        "timestamp": 1795805206309
+      },
+      {
+        "executionId": "7630ff3b-923e-4470-8965-883c31d7ecd7",
+        "chatSessionId": "sess_7d250b1d-9960-4d16-a1ae-885f33fd3662",
+        "timestamp": 1795805721806
+      },
+      {
+        "executionId": "7630ff3b-923e-4470-8965-883c31d7ecd7",
+        "chatSessionId": "sess_7d250b1d-9960-4d16-a1ae-885f33fd3662",
+        "timestamp": 1795805910071
+      }
+    ],
+    "6.3 Add manifest and release checks": [
+      {
+        "executionId": "7630ff3b-923e-4470-8965-883c31d7ecd7",
+        "chatSessionId": "sess_7d250b1d-9960-4d16-a1ae-885f33fd3662",
+        "timestamp": 1795805206404
+      },
+      {
+        "executionId": "7630ff3b-923e-4470-8965-883c31d7ecd7",
+        "chatSessionId": "sess_7d250b1d-9960-4d16-a1ae-885f33fd3662",
+        "timestamp": 1795805722653
+      },
+      {
+        "executionId": "7630ff3b-923e-4470-8965-883c31d7ecd7",
+        "chatSessionId": "sess_7d250b1d-9960-4d16-a1ae-885f33fd3662",
+        "timestamp": 1795805845085
+      }
+    ],
+    "6.4 OWNER: Install the app in Crew": [
+      {
+        "executionId": "7630ff3b-923e-4470-8965-883c31d7ecd7",
+        "chatSessionId": "sess_7d250b1d-9960-4d16-a1ae-885f33fd3662",
+        "timestamp": 1795805206507
+      }
+    ],
+    "6.5 OWNER: Fill `minKiroCrewVersion`": [
+      {
+        "executionId": "7630ff3b-923e-4470-8965-883c31d7ecd7",
+        "chatSessionId": "sess_7d250b1d-9960-4d16-a1ae-885f33fd3662",
+        "timestamp": 1795805206608
+      }
+    ],
+    "6.6 OWNER: Run the install-time verifications from the design's verify-at-install list": [
+      {
+        "executionId": "7630ff3b-923e-4470-8965-883c31d7ecd7",
+        "chatSessionId": "sess_7d250b1d-9960-4d16-a1ae-885f33fd3662",
+        "timestamp": 1795805206709
+      }
+    ],
+    "7.1 Implement the install verification": [
+      {
+        "executionId": "7630ff3b-923e-4470-8965-883c31d7ecd7",
+        "chatSessionId": "sess_7d250b1d-9960-4d16-a1ae-885f33fd3662",
+        "timestamp": 1795805206851
+      }
+    ],
+    "7.2 OWNER: Run `npm run verify:install`": [
+      {
+        "executionId": "7630ff3b-923e-4470-8965-883c31d7ecd7",
+        "chatSessionId": "sess_7d250b1d-9960-4d16-a1ae-885f33fd3662",
+        "timestamp": 1795805206959
+      }
+    ],
+    "8.1 Write the README sections": [
+      {
+        "executionId": "7630ff3b-923e-4470-8965-883c31d7ecd7",
+        "chatSessionId": "sess_7d250b1d-9960-4d16-a1ae-885f33fd3662",
+        "timestamp": 1795805207073
+      }
+    ],
+    "8.2 OWNER: First real run": [
+      {
+        "executionId": "7630ff3b-923e-4470-8965-883c31d7ecd7",
+        "chatSessionId": "sess_7d250b1d-9960-4d16-a1ae-885f33fd3662",
+        "timestamp": 1795805207179
+      }
+    ],
+    "8.3 Checkpoint - Ensure all tests pass": [
+      {
+        "executionId": "7630ff3b-923e-4470-8965-883c31d7ecd7",
+        "chatSessionId": "sess_7d250b1d-9960-4d16-a1ae-885f33fd3662",
+        "timestamp": 1795805207284
+      }
+    ],
+    "3. Report writer and run orchestrator": [
+      {
+        "executionId": "7630ff3b-923e-4470-8965-883c31d7ecd7",
+        "chatSessionId": "sess_7d250b1d-9960-4d16-a1ae-885f33fd3662",
+        "timestamp": 1795805531472
+      }
+    ],
+    "4. Guard hook (Kiro hook)": [
+      {
+        "executionId": "7630ff3b-923e-4470-8965-883c31d7ecd7",
+        "chatSessionId": "sess_7d250b1d-9960-4d16-a1ae-885f33fd3662",
+        "timestamp": 1795805531789
+      }
+    ],
+    "5. CI workflow and README badge": [
+      {
+        "executionId": "7630ff3b-923e-4470-8965-883c31d7ecd7",
+        "chatSessionId": "sess_7d250b1d-9960-4d16-a1ae-885f33fd3662",
+        "timestamp": 1795805642820
       }
     ]
   }

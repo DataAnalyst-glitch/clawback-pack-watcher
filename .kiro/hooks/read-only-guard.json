@@ -1,0 +1,15 @@
+{
+  "version": "v1",
+  "hooks": [
+    {
+      "name": "Read-only guard",
+      "trigger": "PreToolUse",
+      "description": "Blocks agent file writes outside the Pack Watcher repository.",
+      "matcher": "fs_write|fs_append|str_replace|delete_file|semantic_rename|smart_relocate",
+      "action": {
+        "type": "command",
+        "command": "node --import tsx scripts/guard/readOnlyGuard.ts"
+      }
+    }
+  ]
+}

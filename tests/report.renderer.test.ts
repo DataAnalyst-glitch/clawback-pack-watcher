@@ -181,3 +181,21 @@ describe("renderReport: sections fail independently", () => {
     expect(text).toContain("| deadline | fy-filing | 2026-05-20 | 12 | fresh |");
   });
 });
+
+describe("renderReport: untrusted text cannot create a heading", () => {
+  const headingLines = (text: string): string[] => text.split("\n").filter((l) => /^ {0,3}#/.test(l));
+  const baseline = headingLines(render(SUCCESS));
+
+  it("renders a parse-failure reason with newline then # as text", () => {
+    const failure: ParseFailure = { kind: "parse-failure", reason: "bad\n# Fake heading\r\n## Another" };
+    const text = render(failure);
+    expect(text).toContain("bad \\# Fake heading \\#\\# Another");
+    expect(headingLines(text)).toEqual(headingLines(render({ kind: "empty-output" })));
+  });
+
+  it("renders a checkout path with newline then # as text", () => {
+    const text = render({ kind: "checkout-not-found", path: "C:\\x\n# Fake heading" });
+    expect(headingLines(text)).toEqual(headingLines(render({ kind: "empty-output" })));
+    expect(baseline.length).toBeGreaterThan(0);
+  });
+});

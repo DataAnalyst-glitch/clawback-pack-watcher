@@ -108,51 +108,56 @@ Choices about test tasks and owner tasks:
   - [x] 2.8 Checkpoint - Ensure all tests pass
     - Ensure all tests pass, ask the user if questions arise.
 
-- [ ] 3. Report writer and run orchestrator
-  - [ ] 3.1 Implement the report writer
+- [x] 3. Report writer and run orchestrator
+  - [x] 3.1 Implement the report writer
     - Create `src/report/reportWriter.ts` with a pure filename selector (`<Run_Date>-pack-watch.md`, else `-<n>.md` with the lowest `n` of 2 or more that names no existing file) and a writer that creates the file with an exclusive-create flag, only inside `reports/`. It never overwrites, edits or deletes an earlier Report.
     - Add example tests with a temporary directory: first file, second run same day, gap in suffixes, write error.
     - _Requirements: 8.1, 8.2, 8.7, 8.8, 9.8, 9.9, 10.1_
 
-  - [ ] 3.2 Implement the MCP client
+  - [x] 3.2 Implement the MCP client
     - Create `src/mcp/mcpClient.ts`: start `node --import tsx mcp/pack-validator/src/server.ts` with the working directory set to the Checkout_Path (Windows drive letters and backslashes accepted), call `check_deadlines` once with `{"country":"IN","today":"<Run_Date>"}`, call no other tool, time out at 60 s and treat that as Tool_Error "timeout". Map a start failure or early exit to "tool unavailable".
     - Add example tests with a fake MCP process.
     - _Requirements: 4.2, 4.5, 4.6, 5.1, 5.2, 5.3, 5.4, 9.1, 9.10_
 
-  - [ ] 3.3 Implement the run orchestrator
+  - [x] 3.3 Implement the run orchestrator
     - Create `scripts/run.ts`: compute the Run_Date (host local date), check `clawbackHourPath` (unset, empty, not a directory give the Requirement 4 reports for both sections), run the freshness check and the link check independently, render, write the report, and report running/finished/failed to Crew through an injected `CrewReporter` interface. Skip a new run while one is in progress and record the skip. Report failed for a Failed_Run, a write error, a checkout failure and a permission-denied abort. Write only to `reports/`; never write to the Checkout_Path, never start a Crew session, never use the `clawback-pack-builder` power.
     - Make every dependency injectable so example tests cover each row of the Error Handling table. Do not invent a Crew SDK call: bind the real `CrewReporter` in task 6.2 against the documented SDK.
+    - Copy PackReadResult status and detail into LinkCheckOutcome (task 2 open item 4).
     - _Requirements: 3.3, 3.4, 3.6, 4.3, 4.4, 5.4, 9.1, 9.2, 9.3, 9.4, 9.5, 9.6, 9.7, 9.8, 9.11, 9.12, 9.13, 10.1, 10.3, 10.4, 10.5, 10.6, 10.7, 16.14, 20.4, 20.6_
 
-- [ ] 4. Guard hook (Kiro hook)
-  - [ ] 4.1 Implement the Read_Only_Guard script and hook file
+  - [x] 3.4 Escape newlines and Markdown control text in parse-failure reasons and checkout paths
+    - Escape newlines and Markdown control text in parse-failure reasons and checkout paths so a value cannot create a fake heading. Add a test that a value containing a newline followed by `#` renders as text, not as a heading.
+    - Traces to task 2 open item 5. No requirement number is assigned yet.
+
+- [x] 4. Guard hook (Kiro hook)
+  - [x] 4.1 Implement the Read_Only_Guard script and hook file
     - Create `scripts/guard/readOnlyGuard.ts` with a pure `isInsideWorkspaceRoot(path)`: resolve relative paths against `c:\Users\ADMIN\Documents\clawback-pack-watcher`, convert backslashes, remove `.` and `..`, compare case-insensitively on whole segments, block other drives, UNC paths and `\\?\` or `\\.\` prefixes. The main function reads hook JSON from stdin, checks both paths for `smart_relocate`, walks existing ancestors and blocks a symlink or junction whose real target is outside the root, blocks when a real path or the input cannot be determined, exits 0 on allow with nothing on stdout except an optional permission decision, and exits 2 on block with the stderr message that contains the normalized path, the Workspace_Root, and "Pack Watcher guard: writes outside this repository are blocked."
     - Create `.kiro/hooks/read-only-guard.json` (PreToolUse, matcher `fs_write|fs_append|str_replace|delete_file|semantic_rename|smart_relocate`, command `node --import tsx scripts/guard/readOnlyGuard.ts`). Use the `createHook` tool or write the file in the v1 hook format.
     - Add example tests: allowed paths under `.kiro/specs/`, `docs/`, `reports/`, `app.json`; the sibling `clawback-pack-watcher-old`; `reports\..\..\clawback-hour\x.md`; another drive; UNC; `\\?\`; a real temporary symlink or junction to outside; unparseable input; `smart_relocate` with one outside path.
     - The guard does not limit the watcher itself. The app's own permissions do that.
     - _Requirements: 11.1, 11.2, 11.3, 11.4, 11.5, 11.6, 11.7, 11.8, 11.9, 11.10, 11.11, 11.12, 11.13, 11.14, 11.15_
 
-  - [ ] 4.2 Write the "writes are safe" property tests (theme e: reports never overwritten)
+  - [x] 4.2 Write the "writes are safe" property tests (theme e: reports never overwritten)
     - In `tests/writes.property.test.ts`. This single task checks the writer from task 3 and the guard from this task.
     - **Property 11: Report filename never collides with an existing file**
     - **Property 25: Guard path containment is sound** (generated paths with `.`/`..`, mixed slashes, drive and UNC prefixes, arbitrary case, `\\?\` prefixes; allowed if and only if inside the Workspace_Root)
     - **Validates: Requirements 8.2, 8.7, 8.8, 11.3, 11.4, 11.6, 11.7, 11.8, 11.9**
 
-- [ ] 5. CI workflow and README badge
-  - [ ] 5.1 Create the CI workflow
+- [x] 5. CI workflow and README badge
+  - [x] 5.1 Create the CI workflow
     - Create `.github/workflows/ci.yml` triggered on `push` and `pull_request` with exactly these steps: checkout, `actions/setup-node`, `npm ci`, `npm test`. No other steps. Tests use `fakeHttpLayer`, so CI makes no live request to pack URLs.
     - Add a test that parses `ci.yml` and asserts the triggers and the exact step list.
     - _Requirements: 12.1, 12.2, 12.3, 12.4, 12.5, 12.8_
 
-  - [ ] 5.2 Add the CI badge to the README
+  - [x] 5.2 Add the CI badge to the README
     - Edit `README.md` and put the badge near the top, using the `origin` owner and repository from the design: `[![CI](https://github.com/DataAnalyst-glitch/clawback-pack-watcher/actions/workflows/ci.yml/badge.svg)](https://github.com/DataAnalyst-glitch/clawback-pack-watcher/actions/workflows/ci.yml)`. Confirm the owner and repository name with `git remote -v` before writing.
     - _Requirements: 12.6, 12.7_
 
-  - [ ] 5.3 Checkpoint - Ensure all tests pass
+  - [x] 5.3 Checkpoint - Ensure all tests pass
     - Ensure all tests pass, ask the user if questions arise.
 
 - [ ] 6. Crew manifest, cron, agent and skill
-  - [ ] 6.1 Create `app.json`
+  - [x] 6.1 Create `app.json`
     - Use the Manifest reference at https://kiro.dev/docs/crew/apps/manifest/ and add no field it does not document. Declare the default mode (`resources: "gateway"`, `lifecycle: "gateway"`), the `clawbackHourPath` setting with no default, and `minKiroCrewVersion` set to the exact text `UNFILLED`. Never write a version number.
     - Cron (design Form B, the fallback decision): name `weekly-pack-watch`, `cron_expr` `30 3 * * 1` (Monday 03:30 UTC, which is Monday 09:00 Asia/Kolkata because India is UTC+5:30 with no daylight saving), no `timezone` key, agent `pack-watcher-agent`. Switch to Form A (`0 9 * * 1` with `timezone: "Asia/Kolkata"`) only after task 6.6 says Crew honors a `timezone` key.
     - Permissions: `mcpTools` is `["check_deadlines"]` only, `network: true`, `cron` limited to the Weekly_Job, `storage` limited to writing Reports, no `api` or `events` entries, no session-control access.
@@ -160,29 +165,29 @@ Choices about test tasks and owner tasks:
     - Contain only files that survive installation: no symlinks and no use of `node_modules` or `.git` content.
     - _Requirements: 1.1, 1.2, 1.3, 1.4, 1.5, 1.6, 2.1, 2.2, 2.3, 2.4, 2.5, 2.6, 2.7, 3.1, 3.2, 3.5, 4.1, 15.1_
 
-  - [ ] 6.2 Create the agent and skill, and bind the Crew state reporting
+  - [x] 6.2 Create the agent and skill, and bind the Crew state reporting
     - Create `agents/pack-watcher-agent.json`, a thin trigger whose only job on the cron message is to run `node --import tsx scripts/run.ts`. If the Manifest reference documents a skills contribution, add one skill file that holds the same run instructions. If it does not, add no skill and say so in the task notes.
     - Bind the real `CrewReporter` in `scripts/run.ts` to the documented SDK call that sets the app's running, finished and failed state. If the documentation does not show such a call, stop and ask the user instead of inventing one.
     - _Requirements: 1.2, 3.3, 3.6, 9.7, 10.3_
 
-  - [ ] 6.3 Add manifest and release checks
+  - [x] 6.3 Add manifest and release checks
     - Add tests for `app.json`: cron expression and absence of `timezone` under Form B, `mcpTools` equals `["check_deadlines"]`, `network` is true, no `api` or `events` keys, the setting has no default.
     - Add a `minKiroCrewVersion` test: with `UNFILLED`, print the warning line `minKiroCrewVersion: not filled` and pass; with `<major>.<minor>.<patch>`, pass; with anything else, fail with a message that names the field and the value.
     - Create `scripts/checkRelease.ts` and the npm script `check:release`: print `minKiroCrewVersion: not filled` and exit non-zero for `UNFILLED`; exit 0 for this check on a dotted numeric version.
     - _Requirements: 2.1, 2.2, 2.4, 2.5, 2.7, 3.2, 15.4, 15.5, 15.6, 15.7_
 
-  - [ ] 6.4 OWNER: Install the app in Crew
+  - [~] 6.4 OWNER: Install the app in Crew
     - The owner (not an agent) runs the app with `kirocrew app dev`, then installs it from the local source path through `POST /api/apps/install`, and sets `clawbackHourPath` to the local clawback-hour checkout.
     - If Crew rejects `minKiroCrewVersion: "UNFILLED"` (Assumption 14), do task 6.5 first and install again.
     - Report back: install succeeded or the exact error text; whether `UNFILLED` was accepted; the trust-dialog permissions as shown.
     - _Requirements: 14.1, 14.2, 15.1_
 
-  - [ ] 6.5 OWNER: Fill `minKiroCrewVersion`
+  - [~] 6.5 OWNER: Fill `minKiroCrewVersion`
     - The owner reads the Crew version installed on the owner's PC and types it into `minKiroCrewVersion` in `app.json`, in the form `<major>.<minor>.<patch>`. No agent and no document may supply or guess this value. Then the owner runs `npm run check:release`.
     - Report back: the version written, and whether `npm run check:release` passed.
     - _Requirements: 15.2, 15.7_
 
-  - [ ] 6.6 OWNER: Run the install-time verifications from the design's verify-at-install list
+  - [~] 6.6 OWNER: Run the install-time verifications from the design's verify-at-install list
     - (a) Cron timezone: check whether Crew accepts and honors a `timezone` key; if yes, switch to Form A. Check whether, with no `timezone` key, Crew evaluates `30 3 * * 1` in UTC. If Crew evaluates it in the host's local zone and the host is on Asia/Kolkata time, `30 3 * * 1` would fire at 03:30 India time, which is wrong, and the owner must use `0 9 * * 1`.
     - (b) Record the host time zone, because Run_Date is the host's local date.
     - (c) Confirm the state of the first scheduled firing against 09:00 India time (done in task 8.2).
@@ -191,30 +196,31 @@ Choices about test tasks and owner tasks:
     - _Requirements: 3.1, 3.2, 8.2_
 
 - [ ] 7. verify:install
-  - [ ] 7.1 Implement the install verification
+  - [~] 7.1 Implement the install verification
     - Create `scripts/verifyInstall.ts` and the npm script `verify:install`. Check, in order: the Checkout_Path is set and an existing directory, the Pack_File exists, the Pack_File can be read with the same read call the run uses, the content is valid JSON. Print `verify:install: PASS` and one line per check with exit 0, or `verify:install: FAIL`, the failed check name, the path and the error message with a non-zero exit. A sandbox denial prints the check as "pack file not readable by the sandbox". Print the host time zone.
     - It writes no file, sends no network request, calls no MCP tool and starts no Crew session.
     - Add example tests for the PASS output and each FAIL case, with file system test doubles.
     - _Requirements: 22.1, 22.2, 22.3, 22.4, 22.5, 22.6, 22.8_
 
-  - [ ] 7.2 OWNER: Run `npm run verify:install`
+  - [~] 7.2 OWNER: Run `npm run verify:install`
     - The owner runs the command after the install in task 6.4, under the same account and permissions the scheduled run uses.
     - On FAIL, do what the README says, then run it again.
     - Report back: the full PASS or FAIL output, especially whether the sandbox can read `packages/packs/in.json`.
     - _Requirements: 16.11, 22.2, 22.4, 22.5_
 
 - [ ] 8. README write-up
-  - [ ] 8.1 Write the README sections
+  - [~] 8.1 Write the README sections
     - Extend `README.md` (keep the badge at the top) with: install steps, the schedule (Monday 09:00 Asia/Kolkata, implemented as `30 3 * * 1` UTC under Form B, and that the host is expected to run on Asia/Kolkata time), the `reports/` directory, the `clawbackHourPath` setting, the fixed 90-day threshold in the MCP server, the Link_Check with its network permission and the Link_User_Agent, the REDIRECT result and the Location column, `verify:install` with its PASS and FAIL output and what to do on FAIL, and that `minKiroCrewVersion` is unfilled with the steps to fill it (including the fallback of filling it before install if Crew rejects the placeholder).
     - Do not claim that `check_deadlines` makes network calls.
+    - Add these README limits for the Link_Check: Node `fetch` joins repeated Location headers into one value, and it normalizes URL text without adding a query or fragment.
     - _Requirements: 2.8, 14.4, 15.3, 22.7_
 
-  - [ ] 8.2 OWNER: First real run
+  - [~] 8.2 OWNER: First real run
     - The owner waits for the first scheduled Monday run (or triggers one in Crew if the owner's Crew offers that) and looks at the result.
     - Report back: the file name in `reports/`; the Freshness_Status and Links_Status; the Run_Date; the time the job actually fired compared with 09:00 India time; the rail icon state; any REDIRECT, BROKEN or UNREACHABLE rows.
     - _Requirements: 3.3, 3.6, 8.1, 8.2, 8.10, 20.6_
 
-  - [ ] 8.3 Checkpoint - Ensure all tests pass
+  - [~] 8.3 Checkpoint - Ensure all tests pass
     - Ensure all tests pass, ask the user if questions arise.
 
 - [ ] 9. Freshness board (LAST, lowest priority; the optional sub-tasks can be skipped and every other requirement is still met)
@@ -258,7 +264,7 @@ Choices about test tasks and owner tasks:
     { "id": 5, "tasks": ["2.5", "2.6", "2.7"] },
     { "id": 6, "tasks": ["2.8"] },
     { "id": 7, "tasks": ["3.1", "3.2", "4.1", "5.1"] },
-    { "id": 8, "tasks": ["3.3", "4.2", "5.2"] },
+    { "id": 8, "tasks": ["3.3", "3.4", "4.2", "5.2"] },
     { "id": 9, "tasks": ["5.3"] },
     { "id": 10, "tasks": ["6.1"] },
     { "id": 11, "tasks": ["6.2", "6.3"] },
