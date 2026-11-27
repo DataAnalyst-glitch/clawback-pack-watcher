@@ -1,5 +1,18 @@
 {
-  "pbtResults": {},
+  "pbtResults": {
+    "2.7 Write the section-isolation property tests (theme f: one failing section does not stop the other)": {
+      "status": "passed",
+      "lastRunTimestamp": 1795804639213
+    },
+    "2.6 Write the classification property tests (theme d: status to result, including REDIRECT)": {
+      "status": "passed",
+      "lastRunTimestamp": 1795804655967
+    },
+    "2.5 Write the pack-only URL property tests (theme c: requests are always a subset of the pack's URLs)": {
+      "status": "passed",
+      "lastRunTimestamp": 1795804666837
+    }
+  },
   "executionHistory": {
     "1.1 Scaffold the project": [
       {
@@ -66,6 +79,109 @@
         "executionId": "556b3d87-d293-466c-bd09-4a8eb32ff94c",
         "chatSessionId": "sess_3391e045-7f24-4633-8552-82fe8490fef4",
         "timestamp": 1795803152446
+      }
+    ],
+    "2.1 Implement URL collection and deduplication": [
+      {
+        "executionId": "d129ec13-2b08-405b-ada1-a5000f0619af",
+        "chatSessionId": "sess_a690d2fe-1ec9-4c71-94ca-d45ab81d740a",
+        "timestamp": 1795803496117
+      },
+      {
+        "executionId": "d129ec13-2b08-405b-ada1-a5000f0619af",
+        "chatSessionId": "sess_a690d2fe-1ec9-4c71-94ca-d45ab81d740a",
+        "timestamp": 1795803791490
+      }
+    ],
+    "2.2 Implement the link classifier and Location display": [
+      {
+        "executionId": "d129ec13-2b08-405b-ada1-a5000f0619af",
+        "chatSessionId": "sess_a690d2fe-1ec9-4c71-94ca-d45ab81d740a",
+        "timestamp": 1795803496313
+      },
+      {
+        "executionId": "d129ec13-2b08-405b-ada1-a5000f0619af",
+        "chatSessionId": "sess_a690d2fe-1ec9-4c71-94ca-d45ab81d740a",
+        "timestamp": 1795803920408
+      }
+    ],
+    "2.3 Implement the HTTP layer and the link checker": [
+      {
+        "executionId": "d129ec13-2b08-405b-ada1-a5000f0619af",
+        "chatSessionId": "sess_a690d2fe-1ec9-4c71-94ca-d45ab81d740a",
+        "timestamp": 1795803927762
+      },
+      {
+        "executionId": "d129ec13-2b08-405b-ada1-a5000f0619af",
+        "chatSessionId": "sess_a690d2fe-1ec9-4c71-94ca-d45ab81d740a",
+        "timestamp": 1795804120375
+      }
+    ],
+    "2.4 Render the Links section and Links_Status": [
+      {
+        "executionId": "d129ec13-2b08-405b-ada1-a5000f0619af",
+        "chatSessionId": "sess_a690d2fe-1ec9-4c71-94ca-d45ab81d740a",
+        "timestamp": 1795804120604
+      },
+      {
+        "executionId": "d129ec13-2b08-405b-ada1-a5000f0619af",
+        "chatSessionId": "sess_a690d2fe-1ec9-4c71-94ca-d45ab81d740a",
+        "timestamp": 1795804377926
+      }
+    ],
+    "2.5 Write the pack-only URL property tests (theme c: requests are always a subset of the pack's URLs)": [
+      {
+        "executionId": "d129ec13-2b08-405b-ada1-a5000f0619af",
+        "chatSessionId": "sess_a690d2fe-1ec9-4c71-94ca-d45ab81d740a",
+        "timestamp": 1795804378331
+      },
+      {
+        "executionId": "d129ec13-2b08-405b-ada1-a5000f0619af",
+        "chatSessionId": "sess_a690d2fe-1ec9-4c71-94ca-d45ab81d740a",
+        "timestamp": 1795804727924
+      }
+    ],
+    "2.6 Write the classification property tests (theme d: status to result, including REDIRECT)": [
+      {
+        "executionId": "d129ec13-2b08-405b-ada1-a5000f0619af",
+        "chatSessionId": "sess_a690d2fe-1ec9-4c71-94ca-d45ab81d740a",
+        "timestamp": 1795804385194
+      },
+      {
+        "executionId": "d129ec13-2b08-405b-ada1-a5000f0619af",
+        "chatSessionId": "sess_a690d2fe-1ec9-4c71-94ca-d45ab81d740a",
+        "timestamp": 1795804728271
+      }
+    ],
+    "2.7 Write the section-isolation property tests (theme f: one failing section does not stop the other)": [
+      {
+        "executionId": "d129ec13-2b08-405b-ada1-a5000f0619af",
+        "chatSessionId": "sess_a690d2fe-1ec9-4c71-94ca-d45ab81d740a",
+        "timestamp": 1795804385382
+      },
+      {
+        "executionId": "d129ec13-2b08-405b-ada1-a5000f0619af",
+        "chatSessionId": "sess_a690d2fe-1ec9-4c71-94ca-d45ab81d740a",
+        "timestamp": 1795804728458
+      }
+    ],
+    "2.8 Checkpoint - Ensure all tests pass": [
+      {
+        "executionId": "d129ec13-2b08-405b-ada1-a5000f0619af",
+        "chatSessionId": "sess_a690d2fe-1ec9-4c71-94ca-d45ab81d740a",
+        "timestamp": 1795804728665
+      },
+      {
+        "executionId": "d129ec13-2b08-405b-ada1-a5000f0619af",
+        "chatSessionId": "sess_a690d2fe-1ec9-4c71-94ca-d45ab81d740a",
+        "timestamp": 1795804792001
+      }
+    ],
+    "2. Link check, with tests": [
+      {
+        "executionId": "d129ec13-2b08-405b-ada1-a5000f0619af",
+        "chatSessionId": "sess_a690d2fe-1ec9-4c71-94ca-d45ab81d740a",
+        "timestamp": 1795804792289
       }
     ]
   }

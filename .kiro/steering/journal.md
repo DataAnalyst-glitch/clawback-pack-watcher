@@ -19,3 +19,5 @@ Rules:
 - Keep each entry to one line.
 - Get the date by running `(Get-Date).ToString('yyyy-MM-dd')` before writing a journal line. Never guess the date.
 - If the exact model name is unknown, write `Auto` in the Model field.
+
+When sub-agents run tasks, the main agent (orchestrator) appends one line per finished sub-task after they report; a sub-agent never skips this silently.

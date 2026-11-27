@@ -1,5 +1,5 @@
 import type { ParseResult, ParsedOutput, ReportRow } from "../parser/types";
-import type { LinkCheckOutcome } from "../links/types";
+import type { LinkCheckOutcome, LinkCheckRow } from "../links/types";
 
 /**
  * A Freshness failure that happens before or around the tool output, so it never
@@ -63,18 +63,93 @@ export function renderFreshnessSection(input: FreshnessInput): string {
 }
 
 /**
- * Placeholder for the Links section. Task 2.4 fills in the Links_Table, the summary line,
- * the "No official page" list and the failure messages. Until then the section has only its
- * heading, and Links_Status is shown at the top of the Report.
+ * Renders the Links section. A completed check (Links_Status ok) shows the summary, the
+ * Links_Table and the No official page list. A failed or skipped check shows its status and
+ * message and no table, so the Freshness section is written on its own.
  */
-export function renderLinksBody(_links: LinkCheckOutcome): string {
-  return "";
+export function renderLinksSection(links: LinkCheckOutcome): string {
+  const body = links.status === "ok" ? renderCompletedLinks(links) : renderFailedLinks(links);
+  return `## Links\n\n${body}`;
 }
 
-/** Renders the Links section by calling the Links body hook. */
-export function renderLinksSection(links: LinkCheckOutcome): string {
-  const body = renderLinksBody(links);
-  return body === "" ? "## Links" : `## Links\n\n${body}`;
+/** The sentence required when the Pack_File could not be read (Requirement 16.12). */
+const NO_URL_LIST_SENTENCE = "No URL list was used because the Pack_File could not be read.";
+
+function renderCompletedLinks(links: LinkCheckOutcome): string {
+  const { counts } = links;
+  const summary =
+    `Links: ${counts.OK} OK, ${counts.REDIRECT} REDIRECT, ${counts.BROKEN} BROKEN, ` +
+    `${counts.UNREACHABLE} UNREACHABLE, ${counts.NOT_FETCHED} NOT FETCHED, ` +
+    `${links.noOfficialPageIds.length} no official page.`;
+
+  const noOfficial =
+    links.noOfficialPageIds.length === 0
+      ? "None."
+      : links.noOfficialPageIds.map((id) => `- ${codeSpan(displayText(id))}`).join("\n");
+
+  return [
+    summary,
+    "",
+    "Pack_Watcher sent one read-only GET request per Unique_URL and did not follow redirects.",
+    "",
+    "A REDIRECT target is shown in the Location column and was not requested. " +
+      "The maintainer should update the pack URL for each REDIRECT row.",
+    "",
+    "| URL | HTTP status | result | Location | used by |",
+    "| --- | --- | --- | --- | --- |",
+    ...links.rows.map(linkTableRow),
+    "",
+    "### No official page",
+    "",
+    noOfficial,
+  ].join("\n");
+}
+
+function linkTableRow(row: LinkCheckRow): string {
+  const url = escapeCell(codeSpan(displayText(row.url)));
+  const usedBy = escapeCell(row.usedBy.map((id) => codeSpan(displayText(id))).join(", "));
+  // locationDisplay already escapes pipes and wraps the value in code, so it is not escaped again.
+  return `| ${url} | ${row.httpStatus} | ${row.result} | ${row.locationDisplay} | ${usedBy} |`;
+}
+
+function renderFailedLinks(links: LinkCheckOutcome): string {
+  return [`Links_Status: ${links.status}`, "", failureMessage(links)].join("\n");
+}
+
+/** The message for each failed or skipped Links_Status (Requirements 16.6 to 16.12, 20.4). */
+function failureMessage(links: LinkCheckOutcome): string {
+  const { status, detail } = links;
+  const withDetail = (lead: string, rest: string[] = []): string =>
+    [lead, ...(detail === undefined ? [] : ["", fence(detail)]), ...rest].join("\n");
+
+  switch (status) {
+    case "failed: pack file not found":
+      return withDetail("The Pack_File was not found. Expected location:", ["", NO_URL_LIST_SENTENCE]);
+    case "failed: pack file unreadable":
+      return withDetail("The Pack_File exists but could not be read. Operating system error:", ["", NO_URL_LIST_SENTENCE]);
+    case "failed: pack file not readable by the sandbox":
+      return withDetail("The Crew sandbox denied reading the Pack_File. Expected path and denial message:", ["", NO_URL_LIST_SENTENCE]);
+    case "failed: pack file invalid JSON":
+      return withDetail("The Pack_File is not valid JSON. Parser error:", ["", NO_URL_LIST_SENTENCE]);
+    case "failed: no sources found":
+      return withDetail("The Pack_File is valid JSON but has no source with a url and no source with the status needs-official-url.", ["", NO_URL_LIST_SENTENCE]);
+    case "failed: checkout path not configured":
+      return "The setting clawbackHourPath is not set. Set it to the local clawback-hour checkout. The Link_Check was skipped.";
+    case "failed: checkout path not found":
+      return withDetail("The setting clawbackHourPath does not point to an existing directory. The Link_Check was skipped. Configured path:");
+    case "failed: permission denied":
+      return withDetail("An action was outside the app's permissions and was aborted. The Link_Check was stopped. Details:");
+    default:
+      if (status.startsWith("skipped: ")) {
+        return withDetail(`The Link_Check was skipped: ${status.slice("skipped: ".length)}.`);
+      }
+      return withDetail("The Link_Check failed.");
+  }
+}
+
+/** Replaces control characters so that a value cannot break a table row or a line. */
+function displayText(text: string): string {
+  return text.replace(/[\u0000-\u001f\u007f-\u009f]/gu, "?");
 }
 
 /** Renders one complete Report as Markdown. The same inputs give the same text, apart from the Generated line. */

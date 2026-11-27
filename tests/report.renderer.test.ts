@@ -55,7 +55,8 @@ describe("renderReport: successful Freshness render", () => {
   });
 
   it("writes one table row per Report_Row, in tool order, with the stated status", () => {
-    const lines = text.split("\n");
+    const freshnessSection = text.slice(text.indexOf("## Freshness"), text.indexOf("## Links"));
+    const lines = freshnessSection.split("\n");
     const rows = lines.filter(
       (line) => line.startsWith("| ") && !line.startsWith("| kind") && !line.startsWith("| ---"),
     );

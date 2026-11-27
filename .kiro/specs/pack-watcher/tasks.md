@@ -54,33 +54,33 @@ Choices about test tasks and owner tasks:
     - **Property 10: Report body is deterministic given the same logical inputs**
     - **Validates: Requirements 6.2, 6.4, 6.5, 7.1, 7.2, 7.3, 7.4, 8.4, 8.5, 8.6, 8.9, 8.10, 13.3**
 
-- [ ] 2. Link check, with tests
-  - [ ] 2.1 Implement URL collection and deduplication
+- [x] 2. Link check, with tests
+  - [x] 2.1 Implement URL collection and deduplication
     - Create `src/links/urlCollector.ts` to read `packages/packs/in.json` read-only (path built from the Checkout_Path), parse it, and return the sources. Confirm the JSON path of the source list against the real Pack_File and record it in a code comment. Detect missing file, unreadable file, sandbox denial, invalid JSON, and no sources, with the exact Links_Status strings from the requirements.
     - Create `src/links/urlDedupe.ts` to reduce to Unique_URLs in first-appearance order with `usedBy` ids, mark non-http(s) and malformed URLs `fetchable: false`, and return `needs-official-url` sources as No_Official_Page ids. Take URLs from the Pack_File only.
     - Add example tests: missing file, unreadable file, sandbox-denied file, invalid JSON, empty pack.
     - _Requirements: 13.13, 13.14, 13.15, 13.18, 13.20, 16.1, 16.2, 16.3, 16.4, 16.5, 16.6, 16.7, 16.8, 16.9, 16.11, 16.13_
 
-  - [ ] 2.2 Implement the link classifier and Location display
+  - [x] 2.2 Implement the link classifier and Location display
     - Create `src/links/linkClassifier.ts`: 2xx is OK, 3xx is REDIRECT, any other status is BROKEN, timeout or network error is UNREACHABLE, an unfetchable URL is NOT FETCHED with HTTP status `none`.
     - Create `src/links/locationDisplay.ts`: `-` for non-REDIRECT; `(no Location header)`; `(empty Location header)` for empty or whitespace; first header when several; truncate to 200 characters plus ` ... (truncated, <n> characters)`; replace backticks with apostrophes and control characters with `?`, escape `|` as `\|`, wrap in inline code. Display only. Never resolve, normalize or request the value.
     - Add example tests for a relative value `/new/page` shown as written, and for each edge case above.
     - _Requirements: 13.16, 13.22, 17.9, 18.1, 18.2, 18.3, 18.4, 18.5, 18.6, 19.9, 19.10, 19.11, 19.12, 19.13, 19.14, 19.15, 19.16_
 
-  - [ ] 2.3 Implement the HTTP layer and the link checker
+  - [x] 2.3 Implement the HTTP layer and the link checker
     - Create `src/links/httpLayer.ts` with the `HttpLayer` interface, `realHttpLayer` (Node `fetch`, `redirect: "manual"`, GET only, fixed Link_User_Agent containing "Pack Watcher" and "read-only weekly check", no body, cookies, Authorization, Proxy-Authorization or Referer, `Set-Cookie` discarded, headers only then the connection closed without reading the body, 15 s `AbortController` timeout) and `fakeHttpLayer` (scripted outcomes, simulated delays, records every requested URL).
     - Create `src/links/linkChecker.ts`: one GET per fetchable Unique_URL, at most 4 in flight, per-URL failure isolation (an unexpected error becomes UNREACHABLE with status `none`), never requests anything that is not in the Unique_URL list.
     - Add example tests with `fakeHttpLayer` only, including an absolute Location that is not in the pack and is never requested.
     - _Requirements: 10.2, 12.8, 13.19, 17.1, 17.2, 17.3, 17.4, 17.5, 17.6, 17.7, 17.8, 17.10, 17.11, 17.12, 18.7, 20.1, 20.2, 20.3_
 
-  - [ ] 2.4 Render the Links section and Links_Status
+  - [x] 2.4 Render the Links section and Links_Status
     - Extend `src/report/reportRenderer.ts` with the Links section: Links_Table (URL, HTTP status, result, Location, used by) with one row per Unique_URL in pack order, the summary line `Links: <a> OK, <b> REDIRECT, <c> BROKEN, <d> UNREACHABLE, <e> NOT FETCHED, <f> no official page.`, the "No official page" list, the sentence about one read-only GET per URL without following redirects, and the sentence that a REDIRECT target was shown and not requested so the maintainer should update the pack URL.
     - Render each Links failure status with its message, including "No URL list was used because the Pack_File could not be read." for sandbox denial. Set Links_Status `ok` whenever the check ran to completion.
     - Keep the Freshness section written when the Links section failed, and the reverse.
     - Add example tests, including the sandbox-denial example (no request sent, Freshness still written).
     - _Requirements: 9.12, 9.13, 13.21, 16.10, 16.11, 16.12, 16.14, 19.1, 19.2, 19.3, 19.4, 19.5, 19.6, 19.7, 19.8, 19.17, 20.4, 20.5, 20.6_
 
-  - [ ] 2.5 Write the pack-only URL property tests (theme c: requests are always a subset of the pack's URLs)
+  - [x] 2.5 Write the pack-only URL property tests (theme c: requests are always a subset of the pack's URLs)
     - In `tests/packOnly.property.test.ts`, use `fakeHttpLayer` and generate pack JSON documents and 3xx responses with any Location value.
     - **Property 13: Collected URLs are a duplicate-free, order-preserving subset**
     - **Property 14: URL deduplication is idempotent**
@@ -91,7 +91,7 @@ Choices about test tasks and owner tasks:
     - **Property 22: Per-request timeout and concurrency bound hold under generated delays**
     - **Validates: Requirements 13.13, 13.14, 13.15, 13.18, 13.19, 16.2, 16.3, 16.4, 16.5, 17.1, 17.2, 17.3, 17.4, 17.5, 17.6, 17.7, 17.8, 17.9, 17.10, 17.11, 17.12, 20.2**
 
-  - [ ] 2.6 Write the classification property tests (theme d: status to result, including REDIRECT)
+  - [x] 2.6 Write the classification property tests (theme d: status to result, including REDIRECT)
     - In `tests/classification.property.test.ts`, use fake timers or the fake layer for delays.
     - **Property 16: Classification is a total, deterministic function of the outcome**
     - **Property 17: Links_Table is structurally consistent and its summary counts total correctly**
@@ -99,13 +99,13 @@ Choices about test tasks and owner tasks:
     - **Property 24: Links_Status is "ok" whenever the check itself ran to completion**
     - **Validates: Requirements 13.16, 13.17, 13.22, 18.1, 18.2, 18.3, 18.4, 18.5, 18.6, 18.7, 19.2, 19.3, 19.4, 19.5, 19.6, 19.8, 19.9, 19.10, 19.11, 19.12, 19.13, 19.14, 19.15, 19.16, 20.5**
 
-  - [ ] 2.7 Write the section-isolation property tests (theme f: one failing section does not stop the other)
+  - [x] 2.7 Write the section-isolation property tests (theme f: one failing section does not stop the other)
     - In `tests/isolation.property.test.ts`, cover both levels: freshness against links, and one URL against the other URLs.
     - **Property 12: Freshness and Links sections fail independently**
     - **Property 23: One failing URL never stops the others**
     - **Validates: Requirements 9.12, 9.13, 20.1, 20.3**
 
-  - [ ] 2.8 Checkpoint - Ensure all tests pass
+  - [x] 2.8 Checkpoint - Ensure all tests pass
     - Ensure all tests pass, ask the user if questions arise.
 
 - [ ] 3. Report writer and run orchestrator

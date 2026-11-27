@@ -37,6 +37,11 @@ export interface LinkCheckRow {
 /** The result of the whole Link_Check. */
 export interface LinkCheckOutcome {
   status: "ok" | `skipped: ${string}` | `failed: ${string}`;
+  /**
+   * Detail for a failed or skipped status, such as the expected Pack_File path and the
+   * OS or parser message. Shown in the Links section. Absent when there is nothing to add.
+   */
+  detail?: string;
   rows: LinkCheckRow[];
   noOfficialPageIds: string[];
   counts: {
@@ -47,3 +52,21 @@ export interface LinkCheckOutcome {
     NOT_FETCHED: number;
   };
 }
+
+/** Links_Status values the Pack_File read can produce (Requirement 16.6, 16.7, 16.8, 16.9, 16.11). */
+export type PackReadFailureStatus =
+  | "failed: pack file not found"
+  | "failed: pack file unreadable"
+  | "failed: pack file not readable by the sandbox"
+  | "failed: pack file invalid JSON"
+  | "failed: no sources found";
+
+/** The result of reading the Pack_File for the Link_Check. */
+export type PackReadResult =
+  | { kind: "ok"; sources: PackSourceRef[] }
+  | {
+      kind: "failed";
+      status: PackReadFailureStatus;
+      /** Expected path, OS or parser message, as the report should show them. */
+      detail: string;
+    };
