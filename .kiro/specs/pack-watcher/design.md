@@ -4,9 +4,11 @@
 
 Pack Watcher is a Kiro Crew app. Each Monday at 09:00 local time of the computer running Crew, it runs a freshness check and a link check against the India pack, and writes one dated Markdown report to `~/.kiro/crew/pack-watcher/reports/` (outside the installed app folder, so a Crew Sync keeps it). It is read-only toward the pack: it calls one MCP tool (`check_deadlines`) and sends read-only GET requests to URLs already present in the pack file. It never recomputes staleness and never follows redirects.
 
-The app is packaged as a standard Crew app (`resources: "gateway"`, `lifecycle: "gateway"`, the default — [Apps overview](https://kiro.dev/docs/crew/apps/)). Its cron job runs an agent that performs the weekly run: start the MCP server, call `check_deadlines`, read the pack file, run the link check, render and write the report, and update the Freshness board's stored state.
+The app is packaged as a standard Crew app (`resources: "gateway"`, `lifecycle: "gateway"`, the default — [Apps overview](https://kiro.dev/docs/crew/apps/)). Its cron job runs an agent that performs the weekly run: start the MCP server, call `check_deadlines`, read the pack file, run the link check, render and write the report, and update the Freshness board's stored state (superseded by freshness-board).
 
-This design covers Requirements 1–20 and 22 fully. Requirement 21 (the Freshness board) is lowest priority, built last, and isolated so that a Pack Watcher install with the board disabled or unbuilt still satisfies every other requirement — the cron/agent path, the parser, the link checker, the report writer, the guard hook, CI, and install verification do not depend on the board existing.
+Superseded by freshness-board: the board reads the Report_Directory through a read-only app backend; this text is kept as history. The board-state write via `setAppConfig()` described in this document is superseded; removing it from `scripts/run.ts` is a separate change not made here.
+
+This design covers Requirements 1–20 and 22 fully. Requirement 21 (the Freshness board) is lowest priority (superseded by freshness-board, see `.kiro/specs/freshness-board/design.md`, 28 Nov 2026), built last, and isolated so that a Pack Watcher install with the board disabled or unbuilt still satisfies every other requirement — the cron/agent path, the parser, the link checker, the report writer, the guard hook, CI, and install verification do not depend on the board existing.
 
 ### How the weekly run is implemented (decision, from the docs)
 
@@ -42,6 +44,8 @@ The manifest declares `"agents": ["agents/pack-watcher-agent.json"]` and `"skill
 `pack-watcher-agent` is a minimal agent (`agents/pack-watcher-agent.json`) whose only job, on the cron message, is to run `node "$HOME/.kiro/crew/apps/clawback-pack-watcher/dist/run.mjs"` (via the agent's allowed tool surface) or — more simply and avoiding any dependency on what tools an agent may invoke — the agent's prompt instructs it to execute the single documented action needed: start the MCP server as a subprocess with cwd `clawbackHourPath`, call `check_deadlines`, read the pack file, run the link check, and write the report. All of the actual logic (parsing, URL collection, classification, rendering, writing) lives in plain TypeScript modules under `src/`, invoked by `scripts/run.ts`, so the agent step is a thin trigger and the real behavior is unit- and property-testable without a Crew runtime.
 
 ### How the Freshness board gets its data (open question, resolved)
+
+Superseded by freshness-board: the board reads the Report_Directory through a read-only app backend; this text is kept as history. This whole section, including the decision, the fallback and the verify-at-install item, is superseded by the spec freshness-board (`.kiro/specs/freshness-board/design.md`, 28 Nov 2026). The `setAppConfig()` write in `scripts/run.ts` is superseded too; removing it from the run code is a separate change not made here. The gateway config READ of `clawbackHourPath`, `packFile` and `country` stays valid.
 
 Requirement 21 and the Open Questions section ask how the board (a `ui.pages` dashboard page) obtains the Latest_Report. The SDK reference documents two ways a UI page can get data from its own app: `useAppApi()` (permission-scoped REST calls, limited to prefixes in `permissions.api`) and `getAppConfig()` / `setAppConfig()` (`GET`/`PUT /api/apps/{name}/config`), described as app-scoped config storage reachable from both the host hooks and the UI client ([SDK reference § App Config & Data](https://kiro.dev/docs/crew/apps/sdk/)). No SDK call or manifest field lets a UI page read an arbitrary repository file (such as `reports/*.md`) directly; inventing one would violate the instruction to not invent SDK calls.
 
@@ -97,13 +101,15 @@ Two Gateway features are added. Both go through one small module, `src/gateway/g
 
 Owner fact, 28 Nov 04:31: after a Crew Sync, the 03:53 report `2026-11-28-pack-watch-2.md` in `~/.kiro/crew/apps/clawback-pack-watcher/reports` was gone and a new `-2` was written at 04:28; only the report committed in the repository survived. Sync replaces the installed folder, so reports kept inside it are lost.
 
-Decision: the Report_Directory is `<os.homedir()>/.kiro/crew/pack-watcher/reports/`, next to the Checkout_Config_File `~/.kiro/crew/pack-watcher.json`, which Sync never touches. `reportWriter` takes the directory as a parameter. `run.ts` computes it from an injected home directory (default `os.homedir()`), never from `process.cwd()` or the script location, and creates it with `mkdir` `recursive: true` before writing. The exclusive-create and `-<n>` naming rules are unchanged and apply inside this folder. The repository `reports/` folder keeps only its committed `.gitkeep`; runs never write there. The `[alert]` line and the notification show `~/.kiro/crew/pack-watcher/reports/<file name>`, and the Report text shows the same stable form. The Freshness board data feed (`setAppConfig`) is unaffected.
+Decision: the Report_Directory is `<os.homedir()>/.kiro/crew/pack-watcher/reports/`, next to the Checkout_Config_File `~/.kiro/crew/pack-watcher.json`, which Sync never touches. `reportWriter` takes the directory as a parameter. `run.ts` computes it from an injected home directory (default `os.homedir()`), never from `process.cwd()` or the script location, and creates it with `mkdir` `recursive: true` before writing. The exclusive-create and `-<n>` naming rules are unchanged and apply inside this folder. The repository `reports/` folder keeps only its committed `.gitkeep`; runs never write there. The `[alert]` line and the notification show `~/.kiro/crew/pack-watcher/reports/<file name>`, and the Report text shows the same stable form. The Freshness board data feed (`setAppConfig`) is unaffected (superseded by freshness-board).
 
 **Guard and agent.** `isInsideWorkspaceRoot` stays as is. A second pure check, `isInsideReportDirectory(path, home)`, allows a path that resolves inside the Report_Directory under the same normalization, whole-segment, case-insensitive, and symlink rules (Requirement 11 criterion 16). The guard allows a call when either check passes and blocks every other path. The skill and agent JSON name that folder as the only write target outside the repository.
 
 **Permissions (verify at install).** The Manifest reference documents `network: true` for outbound requests and lists no permission for calls to the local Gateway. As far as the docs say, loopback calls to `localhost:5476` need no extra permission, so none is added. The secret exchange is optional. Check at install that the final-message alert shows in the dashboard bell.
 
 ## Architecture
+
+Superseded by freshness-board: the board reads the Report_Directory through a read-only app backend; this text is kept as history. In the diagram below, the "App config storage" node, the `Write --> Config` edge and the `Board --> Config` edge are superseded (by freshness-board); the rest of the diagram stays valid.
 
 ```mermaid
 flowchart TD
@@ -164,9 +170,11 @@ flowchart TD
 5. Independently, `run.ts` reads `packages/packs/in.json` under `clawbackHourPath`. `collectUrls` extracts `url`/`needs-official-url` entries; `dedupeUrls` reduces to Unique_URLs with first-appearance order and "used by" ids.
 6. `linkChecker` sends one GET per fetchable Unique_URL (concurrency ≤ 4, timeout 15s) through an injectable HTTP layer; `classifyResult` turns each outcome into a `LinkResult`; `locationDisplay` renders any `Location` header for REDIRECT rows.
 7. `reportRenderer` combines the freshness result and the link-check result into one Markdown document; `reportWriter` picks the filename (with `-<n>` collision suffix) and writes it to the Report_Directory (`~/.kiro/crew/pack-watcher/reports/`).
-8. `run.ts` prints the single `[alert]` stdout line (see "Crew-native settings and alerts"), sends the Run_Notification through the Gateway only when a secret exists, then calls `setAppConfig()` with the structured summary, then shows the run's finished/failed state through the console reporter in the agent session output (Requirement 3.6, 3.7 to 3.12, 9.7, 9.8, 9.11, 20.4, 20.6). The agent's final message starts with that line verbatim (3.13, 3.14).
+8. `run.ts` prints the single `[alert]` stdout line (see "Crew-native settings and alerts"), sends the Run_Notification through the Gateway only when a secret exists, then calls `setAppConfig()` with the structured summary (superseded by freshness-board; removing this call from `scripts/run.ts` is a separate change not made here), then shows the run's finished/failed state through the console reporter in the agent session output (Requirement 3.6, 3.7 to 3.12, 9.7, 9.8, 9.11, 20.4, 20.6). The agent's final message starts with that line verbatim (3.13, 3.14).
 
 ## Components and Interfaces
+
+Superseded by freshness-board: the board reads the Report_Directory through a read-only app backend; this text is kept as history. In the table below, the `configSummary` row and the Freshness board row are superseded (by freshness-board).
 
 | Module | Path | Responsibility | Pure? |
 |---|---|---|---|
@@ -181,11 +189,11 @@ flowchart TD
 | `mcpClient` | `src/mcp/mcpClient.ts` | Start the MCP server subprocess and call `check_deadlines` with a 60s timeout (Req 5, 9.10) | Impure (process + IPC) |
 | `reportRenderer` | `src/report/reportRenderer.ts` | Combine `ParsedOutput`/failure + link-check result into the Markdown report body (Req 7, 8, 19) | Yes (pure function of inputs → string) |
 | `reportWriter` | `src/report/reportWriter.ts` | Pick the filename with the `-<n>` collision rule and write it (Req 8.7–8.8) | Impure (fs); collision-number selection logic is a pure helper, tested separately |
-| `configSummary` | `src/report/configSummary.ts` | Build the structured object passed to `setAppConfig()` for the Freshness board (Req 21, isolated) | Yes |
+| `configSummary` | `src/report/configSummary.ts` | Build the structured object passed to `setAppConfig()` for the Freshness board (Req 21, isolated) (superseded by freshness-board) | Yes |
 | `run` (orchestrator) | `scripts/run.ts` | Wire the above together for one run; the only module that talks to Crew, the MCP server, and the filesystem as a whole | Impure (entry point) |
 | Read_Only_Guard | `.kiro/hooks/read-only-guard.json` + `scripts/guard/readOnlyGuard.ts` | PreToolUse hook on Write_Tools; blocks writes outside `Workspace_Root` (Req 11) | Script is a pure path check plus fs calls for symlink resolution |
 | Install verification | `scripts/verifyInstall.ts` | `npm run verify:install` (Req 22) | Impure (fs checks only, no writes) |
-| Freshness board | `ui/src/PackWatcherBoard.tsx` | Dashboard UI page reading `getAppConfig()` (Req 21) | Isolated; app functions fully without it |
+| Freshness board | `ui/src/PackWatcherBoard.tsx` | Dashboard UI page reading `getAppConfig()` (Req 21) (superseded by freshness-board) | Isolated; app functions fully without it |
 
 ## Data Models
 
@@ -258,7 +266,8 @@ interface LinkCheckOutcome {
 }
 
 // src/report/types.ts
-interface RunSummary {           // what setAppConfig() stores for the Freshness board
+// Superseded by freshness-board: the board reads the Report_Directory through a read-only app backend; this text is kept as history.
+interface RunSummary {           // what setAppConfig() stores for the Freshness board (superseded by freshness-board)
   runDate: string;
   reportFileName: string;
   freshnessStatus: string;        // "ok" or "failed: ..."
@@ -296,7 +305,7 @@ A REDIRECT row's `Location` value is carried from `HttpOutcome.locationHeaderVal
 
 *A property is a characteristic or behavior that should hold true across all valid executions of a system—essentially, a formal statement about what the system should do. Properties serve as the bridge between human-readable specifications and machine-verifiable correctness guarantees.*
 
-PBT applies to this feature: the parser/printer, URL collection/dedupe, link classification, Location rendering, and the link-checking orchestration are all pure or injectable-boundary functions with large input spaces (arbitrary tool-output text, arbitrary pack JSON, arbitrary HTTP outcomes). The Freshness board UI (Req 21) and the install-verification script (Req 22) are excluded from property testing for the reasons given in their prework entries and are covered by example-based/snapshot tests instead.
+PBT applies to this feature: the parser/printer, URL collection/dedupe, link classification, Location rendering, and the link-checking orchestration are all pure or injectable-boundary functions with large input spaces (arbitrary tool-output text, arbitrary pack JSON, arbitrary HTTP outcomes). The Freshness board UI (Req 21, superseded by freshness-board) and the install-verification script (Req 22) are excluded from property testing for the reasons given in their prework entries and are covered by example-based/snapshot tests instead.
 
 The prework above identified several groups of acceptance criteria that reduce to the same underlying property (e.g. 6.4/6.5 fold into 6.2/6.3's field-preservation check; 7.1–7.4 and 8.4–8.6/8.10 fold into one report-rendering property; 13.2/13.3/13.5/13.6/13.8–13.10 restate 6.1/6.3/6.6/6.7/6.9/6.11; 18.1–18.6 restates 13.16; 19.2–19.9 restates 13.17; 19.10–19.16 restates 13.19/13.22; 20.1/20.3 merge into one failure-isolation property). The list below keeps one property per unique validation claim.
 
@@ -492,7 +501,7 @@ Verify-at-install additions:
 
 0. **Gateway access from the cron agent.** The 28 Nov 03:53 run showed `[gateway] app secret not found` and no `.app_secret` under `~/.kiro/crew`, so the secret exchange is optional and the alert goes through the agent's final message. **Verify at install (task 6.6 (h)):** the final-message alert shows in the dashboard bell. All Gateway failures are non-fatal by design.
 1. **Cron time basis (resolved).** The owner's install on 28 Nov showed Crew Schedule displaying `30 3 * * 1` as "3:30 AM · Mon" on an IST PC with no UTC label, and the Manifest reference has no cron timezone field. Decision: `cron_expr` is the local time of the computer running Crew, so the manifest uses `0 9 * * 1` with no `timezone` key. Run_Date stays the host's local date (requirements Glossary, Assumption 6), so it is the Monday on which the job fires. **Verify at first run (task 8.2):** compare the actual firing time with 09:00 on the host clock.
-2. **`getAppConfig()`/`setAppConfig()` reachability without a `permissions.api` entry.** The SDK reference lists these as dedicated endpoints distinct from the generic `useAppApi()` passthrough, but does not explicitly confirm a UI page may call them with no `permissions.api` allowlist entry. **Verify at install:** if the Freshness board cannot read the stored summary, add the documented host endpoint path (not an invented one) to `permissions.api` and switch the board to `useAppApi()`.
+2. Superseded by freshness-board: the board reads the Report_Directory through a read-only app backend; this text is kept as history. **`getAppConfig()`/`setAppConfig()` reachability without a `permissions.api` entry.** The SDK reference lists these as dedicated endpoints distinct from the generic `useAppApi()` passthrough, but does not explicitly confirm a UI page may call them with no `permissions.api` allowlist entry. **Verify at install:** if the Freshness board cannot read the stored summary, add the documented host endpoint path (not an invented one) to `permissions.api` and switch the board to `useAppApi()`.
 3. **Crew_Sandbox read access to `packages/packs/in.json` under an arbitrary `clawbackHourPath`.** Per Assumption 16 of the requirements, whether the sandbox lets a scheduled run read outside its own data folder is unconfirmed. This is exactly why Requirement 16.11/16.12 and Requirement 22 (Install_Verification) exist: the design does not guess, it detects and reports the denial distinctly, and `npm run verify:install` lets the owner find this before the first Monday run.
 4. **`minKiroCrewVersion: "UNFILLED"` acceptance at install.** Per Assumption 14, whether Crew's semver-prefixed version check rejects a non-semver placeholder string is unconfirmed. **Verify at install:** attempt `POST /api/apps/install` with the placeholder; if Crew rejects it, the owner must learn the installed Crew version first and fill it before install, which the README documents as a fallback path (Req 14.4, 15.3).
 
@@ -503,7 +512,7 @@ Verify-at-install additions:
 **Fake_HTTP_Layer.** All link-check tests (property and unit) inject `fakeHttpLayer`, an `HttpLayer` implementation backed by an in-memory map from URL to a scripted `HttpOutcome` (including simulated delay for timeout tests). No test — property or unit — makes a live network request; `realHttpLayer` is exercised only by a human running the app for real, never by `npm test`. This satisfies Req 12.8 and the Fake_HTTP_Layer requirement of 13.19.
 
 **Out of scope for PBT, by design:**
-- The Freshness board (Req 21) is UI rendering (colour/label rules, empty states). It is tested with example-based/snapshot assertions once built, isolated from the rest of the suite so its absence or failure never blocks the other modules' tests.
+- The Freshness board (Req 21, superseded by freshness-board) is UI rendering (colour/label rules, empty states). It is tested with example-based/snapshot assertions once built, isolated from the rest of the suite so its absence or failure never blocks the other modules' tests.
 - The CI workflow (Req 12) and install-verification script (Req 22) are fixed declarative/sequential configuration, not functions with a meaningful "for all inputs" statement; they are checked with a config-shape assertion (CI) and fixed-scenario example tests with fs doubles (verify:install).
 - The Read_Only_Guard's symlink/junction resolution (Req 11.10–11.11) needs real filesystem fixtures (an actual symlink pointing outside the workspace) and is example-based; its pure path-normalization-and-containment-check core (Req 11.3–11.9) is covered by a dedicated property test over generated path strings (relative, absolute-inside, absolute-outside, UNC, drive-letter variants, dot-segments, mixed-case, `\\?\`/`\\.\` prefixes).
 
@@ -543,9 +552,11 @@ using the `origin` remote's owner/repo (`DataAnalyst-glitch/clawback-pack-watche
 - **Test runner:** **Vitest** — a fast, Jest-compatible runner with first-class TypeScript/ESM support and no extra transpile config beyond what `tsx`/Vite already use project-wide; chosen over Jest to avoid its separate ts-jest/babel configuration layer on a `tsx`-based project.
 - **Property-based testing:** **fast-check** — the standard PBT library for TypeScript/JavaScript, integrates directly with Vitest's `test`/`it`, and is the library named in Assumption 9 of the requirements.
 - **HTTP client:** Node's built-in `fetch` (global in Node 18+) wrapped by `httpLayer.ts`, with `redirect: "manual"` so 3xx responses are inspected rather than followed, and a manual `AbortController` timeout at 15s.
-- **Manifest/app packaging:** plain `app.json` per the Manifest reference; no UI build tooling is needed until the Freshness board (Req 21) is built, at which point it follows the documented Vite + externals setup from Build your first app.
+- **Manifest/app packaging:** plain `app.json` per the Manifest reference; no UI build tooling is needed until the Freshness board (Req 21) is built, at which point (superseded by freshness-board) it follows the documented Vite + externals setup from Build your first app.
 
 ## Component-to-Requirement Traceability
+
+Superseded by freshness-board: the board reads the Report_Directory through a read-only app backend; this text is kept as history. In the table below, the `configSummary` + `setAppConfig()` row and the Freshness board row are superseded (by freshness-board), and so is the Requirement 21.2 bullet after the table.
 
 | Component | Requirements satisfied |
 |---|---|
@@ -563,17 +574,17 @@ using the `origin` remote's owner/repo (`DataAnalyst-glitch/clawback-pack-watche
 | `httpLayer` (+ `fakeHttpLayer`), `linkChecker` | 10.2, 12.8, 13.19, 17.1–17.12, 20.1–20.3 |
 | Links section rendering (via `reportRenderer`) | 19.1–19.8 |
 | Failure-status mapping table (Error Handling) | 9.1–9.6, 16.6–16.9, 16.11–16.12, 16.14, 20.4 |
-| `configSummary` + `setAppConfig()` call | 21 (data feed only) |
+| `configSummary` + `setAppConfig()` call (superseded by freshness-board) | 21 (data feed only) |
 | Read_Only_Guard hook | 11.1–11.15 |
 | `.github/workflows/ci.yml` + README badge | 12.1–12.8 |
 | `scripts/verifyInstall.ts` | 22.1–22.8 |
 | README sections | 2.8, 14.4, 15.3 |
-| Freshness board UI page (built last, isolated) | 21.1–21.9 |
+| Freshness board UI page (built last, isolated) (superseded by freshness-board) | 21.1–21.9 |
 | `minKiroCrewVersion` placeholder + `npm test`/`npm run check:release` checks | 15.1–15.7 |
 
 **Requirements the design cannot fully guarantee without a live install, flagged as verify-at-install items (not guessed):**
 - Requirement 3.2 is satisfied by `0 9 * * 1` with no timezone key, because Crew evaluates `cron_expr` in the local time of the computer running Crew (owner install fact, 28 Nov). Confirm at the first scheduled run. See Overview and Error Handling point 1.
-- Requirement 21.2's data path (`getAppConfig()` from a UI page without a `permissions.api` entry) is not explicitly confirmed by the SDK reference — see Error Handling point 2, with a documented fallback.
+- Requirement 21.2's data path (`getAppConfig()` from a UI page without a `permissions.api` entry) is not explicitly confirmed by the SDK reference — see Error Handling point 2, with a documented fallback. (superseded by freshness-board)
 - Requirement 16.11/22.5's sandbox read behavior for a path outside the app's own data folder is unconfirmed by the docs — this is exactly the scenario Requirement 22 (Install_Verification) exists to surface, so the requirement is met by detection and reporting rather than by assuming success.
 - Requirement 15's acceptance of the `UNFILLED` placeholder string by Crew's install-time version check is unconfirmed — see Error Handling point 4; the README documents the fallback of filling the real version first if install rejects the placeholder.
 

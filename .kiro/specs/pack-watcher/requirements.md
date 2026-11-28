@@ -72,7 +72,7 @@ The workspace is `c:\Users\ADMIN\Documents\clawback-pack-watcher` on Windows. Th
 - **Workspace_Root**: `c:\Users\ADMIN\Documents\clawback-pack-watcher`, the root of this repository.
 - **CI_Workflow**: The GitHub Actions workflow file `.github/workflows/ci.yml`.
 - **Install_Verification**: The owner-run command `npm run verify:install` that checks, under the Crew_Sandbox permissions and without writing anything, that the Checkout_Path and the Pack_File can be read (Requirement 22).
-- **Freshness_Board**: The Crew dashboard page of Pack_Watcher, declared under `ui.pages` in the Manifest, that shows the latest Report. It has the lowest priority.
+- **Freshness_Board**: The Crew dashboard page of Pack_Watcher, declared under `ui.pages` in the Manifest, that shows the latest Report. It has the lowest priority. Defined by the freshness-board spec; see Requirement 21's note.
 - **Latest_Report**: The Report in the Report_Directory with the newest Run_Date. When several Reports share that Run_Date, it is the one with the highest `<n>` suffix, and the file without a suffix counts as lowest.
 
 ## Requirements
@@ -428,6 +428,8 @@ The workspace is `c:\Users\ADMIN\Documents\clawback-pack-watcher` on Windows. Th
 
 ### Requirement 21: Freshness board dashboard page (LOWEST PRIORITY, built last)
 
+> Superseded by the spec freshness-board (.kiro/specs/freshness-board/requirements.md, 28 Nov 2026). The board is now served by a read-only app backend that reads the Report_Directory, and the page is a ui.pages bundle that calls it through /apps/clawback-pack-watcher/api/*. The criteria below are kept as history and no longer drive the implementation.
+
 **User Story:** As a maintainer, I want a dashboard page that shows the latest report at a glance, so that I can see stale sources and broken links without opening the file.
 
 **Priority:** Lowest. THE task list SHALL order the work for this requirement after all other requirements. Requirements 1 to 20 and 22 SHALL be satisfiable without this requirement.
@@ -475,7 +477,7 @@ The workspace is `c:\Users\ADMIN\Documents\clawback-pack-watcher` on Windows. Th
 12. The Pack_File marks each source with a `url` property and the status value `needs-official-url` for sources without a page. The exact JSON path of the source list is a design detail to confirm against the Pack_File.
 13. The India pack currently has 5 unique source URLs. That is an observation, and no requirement depends on that number.
 14. Whether Crew accepts the Crew_Version_Placeholder `UNFILLED` in `minKiroCrewVersion` during a local install is unverified. If Crew rejects it, the owner fills the real version first, which requires knowing the installed Crew version.
-15. The Freshness_Board needs the Latest_Report data, and how the page obtains it is not decided here (see Open Questions).
+15. The Freshness_Board needs the Latest_Report data, and how the page obtains it is not decided here (see Open Questions). Settled by the freshness-board spec: the page reads the Latest_Report through an app backend, not through getAppConfig().
 16. Whether the Crew_Sandbox lets the app read the Pack_File under the Checkout_Path is not known from the documentation. Requirements 16 and 22 handle both outcomes.
 
 ## Decisions
@@ -493,4 +495,4 @@ The workspace is `c:\Users\ADMIN\Documents\clawback-pack-watcher` on Windows. Th
 
 ## Open Questions
 
-1. To be decided in design: how does the Freshness_Board obtain the Latest_Report data? The design phase takes the simplest way the official Crew documentation allows, with no extra backend process if the documentation allows it. This also decides whether the board parses the Markdown Report or reads a structured data file written beside it.
+1. To be decided in design: how does the Freshness_Board obtain the Latest_Report data? The design phase takes the simplest way the official Crew documentation allows, with no extra backend process if the documentation allows it. This also decides whether the board parses the Markdown Report or reads a structured data file written beside it. Settled by the freshness-board spec: the page reads the Latest_Report through an app backend, not through getAppConfig().

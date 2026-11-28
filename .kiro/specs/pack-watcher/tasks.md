@@ -299,22 +299,27 @@ Choices about test tasks and owner tasks:
   - [~] 8.3 Checkpoint - Ensure all tests pass
     - Ensure all tests pass, ask the user if questions arise.
 
-- [ ] 9. Freshness board (LAST, lowest priority; the optional sub-tasks can be skipped and every other requirement is still met)
-  - [ ]* 9.1 Add the data feed for the board
+- [ ] 9. Freshness board (LAST, lowest priority; the optional sub-tasks can be skipped and every other requirement is still met) (superseded by freshness-board)
+  - Superseded by the spec freshness-board (`.kiro/specs/freshness-board/tasks.md`, 28 Nov 2026). Do not execute tasks 9.1 to 9.4 from this spec.
+  - [ ]* 9.1 Add the data feed for the board (superseded by freshness-board)
+    - Superseded by the spec freshness-board (`.kiro/specs/freshness-board/tasks.md`, 28 Nov 2026). The configSummary / `setAppConfig()` board-state write is not built from this task. If it was already added to `scripts/run.ts`, removing it is a separate change, not made here.
     - Create `src/report/configSummary.ts` to build the RunSummary object and call `setAppConfig()` from `scripts/run.ts` after writing the Report (design decision, no backend process). A failure of this call must not fail the run or change the Report.
     - Add example tests for the summary built from success and failure runs.
     - _Requirements: 21.2, 21.7_
 
-  - [ ]* 9.2 Build the board page and declare it
+  - [ ]* 9.2 Build the board page and declare it (superseded by freshness-board)
+    - Superseded by the spec freshness-board (`.kiro/specs/freshness-board/tasks.md`, 28 Nov 2026). The `getAppConfig()` page is not built from this task.
     - Add `ui.pages` to `app.json`: route `/apps/pack-watcher`, label "Freshness board", an icon. Create `ui/src/PackWatcherBoard.tsx` following the Build your first app Vite and externals setup. Read the summary with `getAppConfig()`. Show the Run_Date, a link to the Latest_Report file, one row per source and one per Unique_URL, with the HTTP status and Location_Display on REDIRECT rows (plain text, never a link). Show the text label next to the colour on every row (green for fresh and OK, red for STALE, BROKEN and UNREACHABLE, amber for REDIRECT, neutral for NOT FETCHED) with a contrast ratio of at least 4.5:1.
     - Show "No report yet. The first run is Monday 09:00, this computer's local time." when there is no report, show a failed section's status and message in place of its rows while the other section still shows, and show "Latest report could not be read" with the file name and error when the data cannot be read. The page writes nothing, starts no run and makes no network request.
     - _Requirements: 21.1, 21.2, 21.3, 21.4, 21.5, 21.6, 21.7, 21.8, 21.9_
 
-  - [ ]* 9.3 Write the board tests
+  - [ ]* 9.3 Write the board tests (superseded by freshness-board)
+    - Superseded by the spec freshness-board (`.kiro/specs/freshness-board/tasks.md`, 28 Nov 2026). Board tests belong to that spec.
     - Add example and snapshot tests, kept apart from the rest of the suite: labels and colours, empty state, failed section, unreadable data, Location shown as plain text.
     - _Requirements: 21.2, 21.3, 21.4, 21.6, 21.7, 21.8, 21.9_
 
-  - [ ]* 9.4 OWNER: Verify the board's data path
+  - [ ]* 9.4 OWNER: Verify the board's data path (superseded by freshness-board)
+    - Superseded by the spec freshness-board (`.kiro/specs/freshness-board/tasks.md`, 28 Nov 2026). The `getAppConfig()` data-path check belongs to that spec.
     - The owner opens `/apps/pack-watcher` after a run and checks that the board shows the report. If it cannot read the summary, the fallback from the design is to add the documented config endpoint path to `permissions.api` and read it through `useAppApi()`.
     - Report back: whether `getAppConfig()` worked from the page without a `permissions.api` entry.
     - _Requirements: 21.2_
