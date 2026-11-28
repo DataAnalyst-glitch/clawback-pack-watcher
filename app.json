@@ -24,11 +24,25 @@
       "agent": "pack-watcher-agent"
     }
   ],
+  "backend": {
+    "type": "node",
+    "entryPoint": "dist/board.mjs"
+  },
+  "ui": {
+    "pages": [
+      {
+        "route": "/board",
+        "label": "Freshness board",
+        "entryPoint": "dist/page.mjs"
+      }
+    ]
+  },
   "permissions": {
     "mcpTools": ["check_deadlines"],
     "storage": true,
     "cron": true,
-    "network": true
+    "network": true,
+    "api": ["/apps/clawback-pack-watcher/api"]
   },
   "setup": {
     "configSchema": {

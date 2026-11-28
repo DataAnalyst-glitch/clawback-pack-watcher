@@ -1,11 +1,13 @@
-import { spawnSync } from "node:child_process";
-import { existsSync } from "node:fs";
+import { spawn, spawnSync } from "node:child_process";
+import { existsSync, readdirSync } from "node:fs";
+import http from "node:http";
+import { createServer } from "node:net";
 import { copyFile, mkdir, mkdtemp, readdir, readFile, rm } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { buildRun } from "../scripts/build";
+import { buildBoard, buildPage, buildRun, PAGE_EXTERNALS } from "../scripts/build";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const distFile = path.join(root, "dist", "run.mjs");
@@ -91,4 +93,105 @@ describe("self-contained run (task 6.10)", () => {
     expect(await readdir(path.join(appDir, "reports"))).toEqual([]);
     expect(await readdir(elsewhere)).toEqual([".kiro"]);
   }, 90_000);
+});
+
+const boardFile = path.join(root, "dist", "board.mjs");
+const pageFile = path.join(root, "dist", "page.mjs");
+
+/** Module specifiers of the static imports, dynamic imports and require calls in a bundle. */
+function importSpecifiers(source: string): string[] {
+  const found = new Set<string>();
+  for (const match of source.matchAll(/(?:^|[\s;}])(?:import|export)\s[^"'`;]*?from\s*["']([^"']+)["']/g)) found.add(match[1] as string);
+  for (const match of source.matchAll(/(?:^|[\s;}])import\s*["']([^"']+)["']/g)) found.add(match[1] as string);
+  for (const match of source.matchAll(/\bimport\(\s*["']([^"']+)["']\s*\)/g)) found.add(match[1] as string);
+  for (const match of source.matchAll(/\brequire\(\s*["']([^"']+)["']\s*\)/g)) found.add(match[1] as string);
+  return [...found];
+}
+
+function listFilesRecursive(dir: string, found: string[] = []): string[] {
+  for (const entry of readdirSync(dir, { withFileTypes: true })) {
+    const full = path.join(dir, entry.name);
+    if (entry.isDirectory()) listFilesRecursive(full, found);
+    else found.push(full);
+  }
+  return found;
+}
+
+describe("board bundles (task 6.1)", () => {
+  it("dist/board.mjs and dist/page.mjs exist and are not gitignored", async () => {
+    expect(existsSync(boardFile)).toBe(true);
+    expect(existsSync(pageFile)).toBe(true);
+    const lines = (await readFile(path.join(root, ".gitignore"), "utf8")).split(/\r?\n/).map((l) => l.trim());
+    for (const ignored of ["dist/", "dist", "dist/board.mjs", "dist/page.mjs", "*.mjs"]) expect(lines).not.toContain(ignored);
+  });
+
+  it("a fresh build is byte-identical to the committed dist/board.mjs", async () => {
+    const out = path.join(tmp, "fresh", "board.mjs");
+    await buildBoard(out);
+    expect((await readFile(out)).equals(await readFile(boardFile))).toBe(true);
+  }, 60_000);
+
+  it("a fresh build is byte-identical to the committed dist/page.mjs", async () => {
+    const out = path.join(tmp, "fresh", "page.mjs");
+    await buildPage(out);
+    expect((await readFile(out)).equals(await readFile(pageFile))).toBe(true);
+  }, 60_000);
+
+  it("dist/board.mjs imports only Node built-ins", async () => {
+    const specifiers = importSpecifiers(await readFile(boardFile, "utf8"));
+    expect(specifiers.length).toBeGreaterThan(0);
+    for (const specifier of specifiers) expect(specifier.startsWith("node:")).toBe(true);
+  });
+
+  it("dist/page.mjs imports only the four external modules", async () => {
+    const specifiers = importSpecifiers(await readFile(pageFile, "utf8"));
+    expect(specifiers).toContain("@kirocrew/app-sdk");
+    for (const specifier of specifiers) expect(PAGE_EXTERNALS).toContain(specifier);
+    expect(PAGE_EXTERNALS).toEqual(["react", "react-dom", "react-dom/client", "@kirocrew/app-sdk"]);
+  });
+
+  it("has no package.json under dist/", () => {
+    const names = listFilesRecursive(path.join(root, "dist")).map((file) => path.basename(file));
+    expect(names).not.toContain("package.json");
+  });
+
+  it("dist/board.mjs started from another cwd answers /health", async () => {
+    const port = await new Promise<number>((resolve) => {
+      const probe = createServer();
+      probe.listen(0, "127.0.0.1", () => {
+        const { port: free } = probe.address() as { port: number };
+        probe.close(() => resolve(free));
+      });
+    });
+    const elsewhere = path.join(tmp, "elsewhere");
+    await mkdir(elsewhere, { recursive: true });
+    const env: NodeJS.ProcessEnv = { ...process.env, PORT: String(port), HOME: elsewhere, USERPROFILE: elsewhere };
+    delete env.KIROCREW_PROXY_SECRET;
+    const child = spawn(process.execPath, [boardFile], { cwd: elsewhere, env, stdio: "ignore" });
+    try {
+      let status = 0;
+      let body = "";
+      for (let attempt = 0; attempt < 100 && status === 0; attempt += 1) {
+        await new Promise((resolve) => setTimeout(resolve, 100));
+        await new Promise<void>((resolve) => {
+          const req = http.get({ host: "127.0.0.1", port, path: "/health" }, (res) => {
+            const chunks: Buffer[] = [];
+            res.on("data", (c: Buffer) => chunks.push(c));
+            res.on("end", () => {
+              status = res.statusCode ?? 0;
+              body = Buffer.concat(chunks).toString("utf8");
+              resolve();
+            });
+          });
+          req.on("error", () => resolve());
+        });
+      }
+      expect(status).toBe(200);
+      expect(JSON.parse(body)).toEqual({ status: "ok" });
+    } finally {
+      const exited = new Promise<void>((resolve) => child.once("exit", () => resolve()));
+      child.kill();
+      await exited;
+    }
+  }, 30_000);
 });

@@ -26,7 +26,7 @@ describe("app.json (Form B)", () => {
   it("limits permissions", () => {
     expect(app.permissions.mcpTools).toEqual(["check_deadlines"]);
     expect(app.permissions.network).toBe(true);
-    expect(app.permissions).not.toHaveProperty("api");
+    expect(app.permissions.api).toEqual(["/apps/clawback-pack-watcher/api"]);
     expect(app.permissions).not.toHaveProperty("events");
     expect(app).not.toHaveProperty("api");
     expect(app).not.toHaveProperty("events");
@@ -131,5 +131,44 @@ describe("runCheckRelease", () => {
     const err: string[] = [];
     expect(runCheckRelease(withVersion("abc"), () => {}, (l) => err.push(l))).not.toBe(0);
     expect(err[0]).toContain("minKiroCrewVersion");
+  });
+});
+
+describe("board backend and page", () => {
+  const DOCUMENTED_PAGE_FIELDS = ["route", "label", "icon", "iconUrl", "iconInactiveUrl", "entryPoint", "mountFunction"];
+
+  it("declares the node backend with its entry point only", () => {
+    expect(app.backend).toEqual({ type: "node", entryPoint: "dist/board.mjs" });
+    for (const key of ["port", "healthCheck", "routes", "webOrigin", "signedPrincipal"]) {
+      expect(app.backend).not.toHaveProperty(key);
+    }
+  });
+
+  it("declares exactly one ui page for dist/page.mjs with documented fields only", () => {
+    expect(app.ui.pages).toHaveLength(1);
+    const page = app.ui.pages[0];
+    expect(page.entryPoint).toBe("dist/page.mjs");
+    expect(page.route).toBe("/board");
+    expect(page.label).toBe("Freshness board");
+    expect(page).not.toHaveProperty("mountFunction");
+    for (const key of Object.keys(page)) expect(DOCUMENTED_PAGE_FIELDS).toContain(key);
+    expect(Object.keys(app.ui)).toEqual(["pages"]);
+  });
+
+  it("lists only the board proxy path in permissions.api", () => {
+    expect(app.permissions.api).toEqual(["/apps/clawback-pack-watcher/api"]);
+  });
+
+  it("leaves network, storage, cron and mcpTools as pack-watcher declared them", () => {
+    expect(app.permissions.network).toBe(true);
+    expect(app.permissions.storage).toBe(true);
+    expect(app.permissions.cron).toBe(true);
+    expect(app.permissions.mcpTools).toEqual(["check_deadlines"]);
+    expect(Object.keys(app.permissions).sort()).toEqual(["api", "cron", "mcpTools", "network", "storage"]);
+  });
+
+  it("points at files that the build produces", () => {
+    expect(existsSync(new URL("../dist/board.mjs", import.meta.url))).toBe(true);
+    expect(existsSync(new URL("../dist/page.mjs", import.meta.url))).toBe(true);
   });
 });

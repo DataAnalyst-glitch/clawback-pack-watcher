@@ -3,7 +3,7 @@ import { spawnSync } from "node:child_process";
 import os from "node:os";
 import path from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
-import { BLOCK_SENTENCE, WORKSPACE_ROOT, evaluate, isInsideReportDirectory, isInsideWorkspaceRoot, reportDirectoryOf } from "./readOnlyGuard";
+import { BLOCK_SENTENCE, WORKSPACE_ROOT, checkPath, evaluate, isInsideReportDirectory, isInsideWorkspaceRoot, reportDirectoryOf } from "./readOnlyGuard";
 
 const input = (tool: string, toolInput: Record<string, unknown>) =>
   JSON.stringify({ tool_name: tool, tool_input: toolInput });
@@ -34,6 +34,26 @@ describe("isInsideWorkspaceRoot", () => {
   });
 });
 
+describe("board files (freshness-board)", () => {
+  it.each([
+    "dist\\board.mjs",
+    "dist\\page.mjs",
+    "src\\board\\boardServer.ts",
+    "scripts\\verifyBoard.ts",
+    "c:\\Users\\ADMIN\\Documents\\clawback-pack-watcher\\dist\\board.mjs",
+  ])("allows %s", (p) => {
+    expect(isInsideWorkspaceRoot(p)).toBe(true);
+    expect(checkPath(p).allow).toBe(true);
+  });
+  it.each([
+    "c:\\Users\\ADMIN\\Documents\\clawback-hour\\packages\\packs\\in.json",
+    "dist\\..\\..\\clawback-hour\\board.mjs",
+    "c:\\Users\\ADMIN\\.kiro\\settings\\mcp.json",
+  ])("blocks %s, outside the Workspace_Root", (p) => {
+    expect(isInsideWorkspaceRoot(p)).toBe(false);
+    expect(checkPath(p).allow).toBe(false);
+  });
+});
 describe("evaluate", () => {
   const tmp = mkdtempSync(path.join(os.tmpdir(), "guard-"));
   const root = path.join(tmp, "root");

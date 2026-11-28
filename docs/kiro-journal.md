@@ -36,3 +36,30 @@
 2026-11-28 | freshness-board: v2 signature always required | .kiro/specs/freshness-board/requirements.md, .kiro/specs/freshness-board/design.md | Auto | Tests: not run
 2026-11-28 | freshness-board: tasks | .kiro/specs/freshness-board/tasks.md | Auto | Tests: not run
 2026-11-28 | pack-watcher: board design and tasks marked superseded by freshness-board | .kiro/specs/pack-watcher/design.md, .kiro/specs/pack-watcher/tasks.md | Auto | Tests: not run
+2026-11-29 | none | .kiro/steering/crew-api.md | Auto | Tests: not run
+2026-11-29 | freshness-board: 1.1 | src/board/types.ts, src/board/reportLocator.ts, src/board/reportLocator.test.ts, tsconfig.json | Auto | Tests: npx.cmd vitest run src/board/reportLocator.test.ts; npm.cmd test; npm.cmd run typecheck: pass
+2026-11-29 | freshness-board: 1.2 | src/board/reportParser.ts, src/board/reportParser.test.ts | Auto | Tests: npx.cmd vitest run src/board/reportParser.test.ts; npm.cmd test; npm.cmd run typecheck: pass
+2026-11-29 | freshness-board: 1.3 | tests/board.parser.property.test.ts, src/board/reportLocator.ts, src/board/reportLocator.test.ts | Auto | Tests: npx.cmd vitest run tests/board.parser.property.test.ts; npm.cmd test; npm.cmd run typecheck: pass
+2026-11-29 | freshness-board: 1.4 | tests/board.locator.property.test.ts | Auto | Tests: npx.cmd vitest run tests/board.locator.property.test.ts; npm.cmd test; npm.cmd run typecheck: pass
+2026-11-29 | freshness-board: 2.1 | src/board/proxyAuth.ts | Auto | Tests: npx.cmd vitest run tests/board.proxyAuth.property.test.ts; npm.cmd test; npm.cmd run typecheck: pass
+2026-11-29 | freshness-board: 2.2 | tests/board.proxyAuth.property.test.ts | Auto | Tests: npx.cmd vitest run tests/board.proxyAuth.property.test.ts; npm.cmd test; npm.cmd run typecheck: pass
+2026-11-29 | freshness-board: 3.1 | src/board/boardServer.ts, src/board/boardRun.ts, src/board/boardEntry.ts | Auto | Tests: no changed test file; npm.cmd test; npm.cmd run typecheck: pass
+2026-11-29 | freshness-board: 3.2 | tests/board.server.property.test.ts, tests/support/boardHarness.ts | Auto | Tests: npx.cmd vitest run tests/board.server.property.test.ts; npm.cmd test; npm.cmd run typecheck: pass
+2026-11-29 | freshness-board: 3.3 | src/board/boardServer.test.ts | Auto | Tests: npx.cmd vitest run src/board/boardServer.test.ts; npm.cmd test; npm.cmd run typecheck: pass
+2026-11-29 | freshness-board: 4.1 | tests/boardReadOnly.test.ts | Auto | Tests: npx.cmd vitest run tests/boardReadOnly.test.ts; npm.cmd test; npm.cmd run typecheck: pass
+2026-11-29 | freshness-board: 4.2 | tests/boardReadOnly.property.test.ts | Auto | Tests: npx.cmd vitest run tests/boardReadOnly.property.test.ts; npm.cmd test; npm.cmd run typecheck: pass
+2026-11-29 | freshness-board: 4.3 | none | Auto | Tests: npm.cmd test (33 files, 429 tests); npm.cmd run typecheck: pass
+2026-11-29 | freshness-board: 5.1 | src/board/BoardPage.tsx, src/board/boardView.tsx, src/board/appSdk.d.ts | Auto | Tests: npx.cmd vitest run tests/boardReadOnly.test.ts; npm.cmd test (first run: unrelated timing flake in tests/isolation.property.test.ts Property 23, passed alone and on rerun); npm.cmd run typecheck: pass
+2026-11-29 | freshness-board: 5.2 | tests/board.page.test.tsx, vitest.config.ts | Auto | Tests: npx.cmd vitest run tests/board.page.test.tsx; npm.cmd test; npm.cmd run typecheck: pass
+2026-11-29 | freshness-board: 6.1 | scripts/build.ts, dist/board.mjs, dist/page.mjs, src/board/boardView.tsx, src/board/BoardPage.tsx, tests/selfContained.test.ts | Auto | Tests: npx.cmd vitest run tests/selfContained.test.ts; npm.cmd test; npm.cmd run typecheck: pass
+2026-11-29 | freshness-board: 7.1 | app.json, tests/manifest.test.ts | Auto | Tests: npx.cmd vitest run tests/manifest.test.ts; npm.cmd test; npm.cmd run typecheck: pass
+2026-11-29 | freshness-board: 7.2 | tests/manifest.test.ts, scripts/guard/readOnlyGuard.test.ts | Auto | Tests: npx.cmd vitest run tests/manifest.test.ts scripts/guard/readOnlyGuard.test.ts; npm.cmd test; npm.cmd run typecheck: pass
+2026-11-29 | freshness-board: 8.1 | scripts/verifyBoard.ts, scripts/verifyBoard.test.ts, package.json | Auto | Tests: npx.cmd vitest run scripts/verifyBoard.test.ts; npm.cmd test; npm.cmd run typecheck: pass
+2026-11-29 | freshness-board: 9.1 | README.md | Auto | Tests: npm.cmd test (first run: unrelated timing flake in tests/classification.property.test.ts, passed alone and on rerun); npm.cmd run typecheck: pass
+2026-11-29 | freshness-board: 10.1 | none | Auto | Tests: not run (OWNER task, left open and unverified)
+2026-11-29 | freshness-board: 10.2 | none | Auto | Tests: not run (OWNER task, left open and unverified)
+2026-11-29 | freshness-board: 10.3 | none | Auto | Tests: not run (OWNER task, left open and unverified)
+2026-11-29 | freshness-board: 10.4 | none | Auto | Tests: not run (OWNER task, left open and unverified)
+2026-11-29 | freshness-board: 10.5 | none | Auto | Tests: not run (OWNER task, left open and unverified)
+2026-11-29 | freshness-board: 11.1 | dist/board.mjs, dist/page.mjs, .kiro/specs/freshness-board/tasks.md | Auto | Tests: npm.cmd run build; npm.cmd test (35 files, 476 tests); npm.cmd run typecheck; npm.cmd run verify:board: pass; dist sha256 board 7154FA29254C31A5E5FEC3EBEDB2167E26FBC8F333AE3772ED1AFF055DAFB291, page 7F0EF8CF1F2824A75C4B7AA7DDF9797A3644DC21F3648BF0A51C41125E9C881A, run D10067D961519881EB17EF4972AA5F1EE2402B2EBE5FC7510E312F9CBBD8A820
+2026-11-29 | freshness-board: 11.2 | none | Auto | Tests: not run (OWNER task, left open)
