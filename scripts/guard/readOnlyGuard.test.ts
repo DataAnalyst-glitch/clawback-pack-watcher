@@ -59,7 +59,8 @@ describe("board files (freshness-board)", () => {
   });
 });
 describe("evaluate", () => {
-  const tmp = mkdtempSync(path.join(os.tmpdir(), "guard-"));
+  // os.tmpdir() can be an 8.3 short path (C:\Users\RUNNER~1) on a CI runner. The real path keeps root and the written paths in the same form.
+  const tmp = realpathSync.native(mkdtempSync(path.join(os.tmpdir(), "guard-")));
   const root = path.join(tmp, "root");
   const outside = path.join(tmp, "outside");
   mkdirSync(root);
