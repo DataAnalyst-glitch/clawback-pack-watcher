@@ -5,7 +5,7 @@
 The Freshness board is a read-only add-on to Pack_Watcher that shows the Latest_Report in the Crew dashboard. It replaces the superseded `getAppConfig()` plan of `pack-watcher` Requirement 21 with two new artifacts, both built by this spec:
 
 - **Board_Backend** (`dist/board.mjs`): a small Node HTTP server, started by Crew as a Manifest `backend` process, that reads the Report_Directory, parses the Latest_Report, and serves it as JSON over `/apps/clawback-pack-watcher/api/*`.
-- **Board_Page** (`dist/page.mjs`): a `ui.pages` ESM bundle that fetches that JSON through `useAppApi()` and renders the Freshness board.
+- **Board_Page** (`ui/page.mjs`): a `ui.pages` ESM bundle that fetches that JSON through `useAppApi()` and renders the Freshness board.
 
 Both components are read-only: neither writes a file, starts a subprocess, nor makes an outbound network request. The Board_Backend never recomputes a freshness verdict or a link result — every status shown is copied from the Report text. This spec adds no new npm dependency; it reuses `esbuild` (already a devDependency, already used by `scripts/build.ts`), `vitest`, and `fast-check`, and extends `scripts/build.ts`, `tests/manifest.test.ts`, and the Read_Only_Guard rather than inventing parallel tooling.
 
@@ -377,7 +377,7 @@ export async function buildPage(outfile: string): Promise<void> {
 }
 ```
 
-`npm run build` (unchanged script name, `node --import tsx scripts/build.ts`) now produces `dist/run.mjs`, `dist/board.mjs`, and `dist/page.mjs`, all committed, matching the existing convention that `dist/run.mjs` is committed and verified byte-identical to a fresh build (`tests/selfContained.test.ts`). The same byte-identical-rebuild test pattern is extended to `dist/board.mjs` and `dist/page.mjs` (Requirement 1.3's "committed, self-contained bundle").
+`npm run build` (unchanged script name, `node --import tsx scripts/build.ts`) now produces `dist/run.mjs`, `dist/board.mjs`, and `ui/page.mjs`, all committed, matching the existing convention that `dist/run.mjs` is committed and verified byte-identical to a fresh build (`tests/selfContained.test.ts`). The same byte-identical-rebuild test pattern is extended to `dist/board.mjs` and `ui/page.mjs` (Requirement 1.3's "committed, self-contained bundle").
 
 `package.json` gains one script:
 
@@ -399,13 +399,14 @@ No new dependency is added: `react`/`react-dom`/`@kirocrew/app-sdk` are declared
     // routes, webOrigin, signedPrincipal intentionally omitted — Requirement 1.2, Findings 2.3, 3.5
   },
   "ui": {
+    "entry": "page.mjs", // relative to the app's ui/ folder; without it Crew shows "Agent-only app"
     "pages": [
       {
         "route": "/board",
         "label": "Freshness board",
-        "entryPoint": "dist/page.mjs"
+        "entryPoint": "page.mjs"
         // mountFunction left unset; BoardPage.tsx exports both a default component and `mount`
-        // as a hedge until the install check (Requirement 8.3) shows which the host calls.
+        // as a hedge. The install check of 2026-12-02 rendered the page with no mountFunction set.
       }
     ]
   },
@@ -420,7 +421,7 @@ No new dependency is added: `react`/`react-dom`/`@kirocrew/app-sdk` are declared
 }
 ```
 
-`tests/manifest.test.ts` gains a new `describe("board backend and page", ...)` block asserting: `app.backend` equals `{type: "node", entryPoint: "dist/board.mjs"}` with no `port`, `healthCheck`, `routes`, `webOrigin`, or `signedPrincipal` key present; `app.ui.pages` has exactly one entry with `entryPoint: "dist/page.mjs"` and only the fields `route`, `label`, `icon`, `iconUrl`, `iconInactiveUrl`, `entryPoint`, `mountFunction` are ever used; `app.permissions.api` equals `["/apps/clawback-pack-watcher/api"]`; and the existing `permissions.network`/`storage`/`cron` values are unchanged from the `pack-watcher` manifest (i.e. the board adds no new permission beyond `api`).
+`tests/manifest.test.ts` gains a new `describe("board backend and page", ...)` block asserting: `app.backend` equals `{type: "node", entryPoint: "dist/board.mjs"}` with no `port`, `healthCheck`, `routes`, `webOrigin`, or `signedPrincipal` key present; `app.ui.pages` has exactly one entry with `entryPoint: "page.mjs"` and `app.ui.entry` equals `"page.mjs"` (Crew serves `ui/page.mjs`) and only the fields `route`, `label`, `icon`, `iconUrl`, `iconInactiveUrl`, `entryPoint`, `mountFunction` are ever used; `app.permissions.api` equals `["/apps/clawback-pack-watcher/api"]`; and the existing `permissions.network`/`storage`/`cron` values are unchanged from the `pack-watcher` manifest (i.e. the board adds no new permission beyond `api`).
 
 ## Read-Only and No-Network Verification (Requirement 2)
 
@@ -447,7 +448,7 @@ Both tests follow the existing pattern in `tests/selfContained.test.ts` of build
 |---|---|
 | `app.json` `backend` block | 1.1, 1.2, 1.7 (resolved via `boardEntry.ts`'s `os.homedir()` call, not the manifest) |
 | `app.json` `ui.pages` + `permissions.api` entries | 1.9, 6.15, 9.2 |
-| `scripts/build.ts` `buildBoard`/`buildPage` + committed `dist/board.mjs`/`dist/page.mjs`, no `package.json` under `dist/` | 1.3 |
+| `scripts/build.ts` `buildBoard`/`buildPage` + committed `dist/board.mjs`/`ui/page.mjs`, no `package.json` under `dist/` | 1.3 |
 | `src/board/boardEntry.ts` (PORT validation, bind, `os.homedir()`) | 1.4, 1.5, 1.6, 1.7 |
 | `src/board/boardServer.ts` `/health` route | 1.8, 1.10 |
 | Source-scan test (`tests/boardReadOnly.property.test.ts`) | 2.1, 2.4, 2.5, 2.7 |
