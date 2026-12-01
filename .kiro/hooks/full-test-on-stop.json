@@ -1,0 +1,15 @@
+{
+  "version": "v1",
+  "hooks": [
+    {
+      "name": "Full test run on agent stop",
+      "trigger": "Stop",
+      "description": "When the agent stops, runs the whole suite with npm.cmd test. Related-only runs missed two CI failures on 2 Dec 2026.",
+      "action": {
+        "type": "command",
+        "command": "npm.cmd test",
+        "timeout": 600
+      }
+    }
+  ]
+}

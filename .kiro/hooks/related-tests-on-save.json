@@ -1,0 +1,16 @@
+{
+  "version": "v1",
+  "hooks": [
+    {
+      "name": "Related tests on save (src/board)",
+      "trigger": "PostFileSave",
+      "description": "After a file under src/board/ is saved, runs the vitest tests related to it. The full suite still runs on agent stop.",
+      "matcher": "src[\\\\/]board[\\\\/]",
+      "action": {
+        "type": "command",
+        "command": "node --import tsx scripts/hooks/relatedTests.ts",
+        "timeout": 180
+      }
+    }
+  ]
+}

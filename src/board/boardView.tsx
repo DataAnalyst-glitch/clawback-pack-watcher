@@ -230,7 +230,8 @@ function hostOf(url: string): string {
 }
 
 function originOf(url: string): string | undefined {
-  const match = /^([a-z][a-z0-9+.-]*:\/\/[^/?#]*)/i.exec(url);
+  // Only http and https have an origin worth drafting from. A javascript:, data: or other scheme gives none.
+  const match = /^(https?:\/\/[^/?#\s]+)/i.exec(url);
   return match === null ? undefined : match[1];
 }
 
@@ -256,7 +257,7 @@ export function draftRedirectFix(row: BoardLinkRow): DraftedFix {
   let newUrl: string | undefined;
   if (raw === "" || raw === "-" || raw.startsWith("(") || /\s/.test(raw)) newUrl = undefined;
   else if (/^https?:\/\/[^/?#\s]+/i.test(raw)) newUrl = raw;
-  else if (raw.startsWith("//")) newUrl = origin === undefined ? undefined : `${origin.slice(0, origin.indexOf(":") + 1)}${raw}`;
+  else if (/^\/\/[^/?#\s]+/.test(raw)) newUrl = origin === undefined ? undefined : `${origin.slice(0, origin.indexOf(":") + 1)}${raw}`;
   else if (raw.startsWith("/")) newUrl = origin === undefined ? undefined : `${origin}${raw}`;
   if (newUrl === undefined) return { ...base, newUrl, snippet: undefined };
   const snippet = JSON.stringify({ replace: { from: row.url, to: newUrl }, fields: row.usedBy }, null, 2);

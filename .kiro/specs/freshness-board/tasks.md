@@ -172,13 +172,18 @@ Choices about tests, owner tasks and scope:
     - Owner result, 2026-12-02 (Crew v0.13.1, Windows): requests forwarded by the Gateway worked, and no 401 was reported. The individual status codes were not reported.
     - _Requirements: 7.1, 7.2, 8.2_
 
-- [ ] 11. Final checkpoint
+- [x] 11. Final checkpoint
   - [x] 11.1 Checkpoint - Ensure all tests pass
     - Ensure all tests pass, ask the user if questions arise.
 
-  - [ ] 11.2 OWNER: Final release check
+  - [x] 11.2 OWNER: Final release check
     - The owner runs `npm run build`, `npm test`, `npm run typecheck` and `npm run verify:board`, and confirms that the committed `dist/` files match the build.
     - The owner reviews the reports of tasks 10.1 to 10.5 and records each open item as verified or still open. Only the owner may mark an item verified.
+    - Owner result, 2026-12-02: 
+pm run build, 
+pm test, 
+pm run typecheck and 
+pm run verify:board (7/7 ok) passed on Windows. CI run 46745554670 was green on windows-latest.
     - Report back: the result of the four commands and the status of each open item.
     - _Requirements: 8.1, 8.3, 8.4, 9.3_
 
