@@ -237,7 +237,7 @@ function hostOf(url) {
   return match !== null && match[1] !== void 0 && match[1] !== "" ? match[1] : url;
 }
 function originOf(url) {
-  const match = /^([a-z][a-z0-9+.-]*:\/\/[^/?#]*)/i.exec(url);
+  const match = /^(https?:\/\/[^/?#\s]+)/i.exec(url);
   return match === null ? void 0 : match[1];
 }
 function draftRedirectFix(row) {
@@ -247,7 +247,7 @@ function draftRedirectFix(row) {
   let newUrl;
   if (raw === "" || raw === "-" || raw.startsWith("(") || /\s/.test(raw)) newUrl = void 0;
   else if (/^https?:\/\/[^/?#\s]+/i.test(raw)) newUrl = raw;
-  else if (raw.startsWith("//")) newUrl = origin === void 0 ? void 0 : `${origin.slice(0, origin.indexOf(":") + 1)}${raw}`;
+  else if (/^\/\/[^/?#\s]+/.test(raw)) newUrl = origin === void 0 ? void 0 : `${origin.slice(0, origin.indexOf(":") + 1)}${raw}`;
   else if (raw.startsWith("/")) newUrl = origin === void 0 ? void 0 : `${origin}${raw}`;
   if (newUrl === void 0) return { ...base, newUrl, snippet: void 0 };
   const snippet = JSON.stringify({ replace: { from: row.url, to: newUrl }, fields: row.usedBy }, null, 2);
