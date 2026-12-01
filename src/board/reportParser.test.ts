@@ -167,3 +167,13 @@ describe("parse failures", () => {
     expect(failureOf(text).offendingLine).toContain("| 200 | FINE |");
   });
 });
+
+describe("line endings", () => {
+  it("parses a Report with CRLF line endings to the same result as one with LF", () => {
+    const crlf = sample.replace(/\r?\n/g, "\r\n");
+    expect(crlf).toContain("\r\n");
+    const expected = parseReport(sample);
+    expect(expected.kind).toBe("ok");
+    expect(parseReport(crlf)).toEqual(expected);
+  });
+});

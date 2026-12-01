@@ -5,6 +5,10 @@ import path from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
 import { BLOCK_SENTENCE, WORKSPACE_ROOT, checkPath, evaluate, isInsideReportDirectory, isInsideWorkspaceRoot, reportDirectoryOf } from "./readOnlyGuard";
 
+// The root is where this checkout is, so the tests run on any Windows path, a CI runner included.
+const ROOT = WORKSPACE_ROOT;
+const PARENT = path.dirname(ROOT);
+const otherDrive = ROOT.charAt(0).toLowerCase() === "d" ? "e" : "d";
 const input = (tool: string, toolInput: Record<string, unknown>) =>
   JSON.stringify({ tool_name: tool, tool_input: toolInput });
 
@@ -14,18 +18,18 @@ describe("isInsideWorkspaceRoot", () => {
     "docs/kiro-journal.md",
     "reports\\2025-01-01.md",
     "app.json",
-    "C:\\USERS\\admin\\documents\\Clawback-Pack-Watcher\\src\\x.ts",
+    ROOT.toUpperCase() + "\\src\\x.ts",
     "reports\\..\\docs\\a.md",
   ])("allows %s", (p) => {
     expect(isInsideWorkspaceRoot(p)).toBe(true);
   });
 
   it.each([
-    "c:\\Users\\ADMIN\\Documents\\clawback-pack-watcher-old\\x.md",
+    ROOT + "-old\\x.md",
     "reports\\..\\..\\clawback-hour\\x.md",
-    "d:\\clawback-pack-watcher\\x.md",
+    otherDrive + ":\\clawback-pack-watcher\\x.md",
     "\\\\server\\share\\x.md",
-    "\\\\?\\c:\\Users\\ADMIN\\Documents\\clawback-pack-watcher\\x.md",
+    "\\\\?\\" + ROOT + "\\x.md",
     "\\\\.\\c:\\x.md",
     "//server/share/x.md",
     "",
@@ -40,15 +44,15 @@ describe("board files (freshness-board)", () => {
     "dist\\page.mjs",
     "src\\board\\boardServer.ts",
     "scripts\\verifyBoard.ts",
-    "c:\\Users\\ADMIN\\Documents\\clawback-pack-watcher\\dist\\board.mjs",
+    path.join(ROOT, "dist", "board.mjs"),
   ])("allows %s", (p) => {
     expect(isInsideWorkspaceRoot(p)).toBe(true);
     expect(checkPath(p).allow).toBe(true);
   });
   it.each([
-    "c:\\Users\\ADMIN\\Documents\\clawback-hour\\packages\\packs\\in.json",
+    path.join(PARENT, "clawback-hour", "packages", "packs", "in.json"),
     "dist\\..\\..\\clawback-hour\\board.mjs",
-    "c:\\Users\\ADMIN\\.kiro\\settings\\mcp.json",
+    path.join(os.homedir(), ".kiro", "settings", "mcp.json"),
   ])("blocks %s, outside the Workspace_Root", (p) => {
     expect(isInsideWorkspaceRoot(p)).toBe(false);
     expect(checkPath(p).allow).toBe(false);
@@ -119,7 +123,7 @@ describe("script process", () => {
     expect(r.status).toBe(2);
     expect(r.stderr).toContain(BLOCK_SENTENCE);
     expect(r.stderr).toContain(WORKSPACE_ROOT);
-    expect(r.stderr.toLowerCase()).toContain("users/admin/documents/clawback-hour/x.md");
+    expect(r.stderr.toLowerCase()).toContain(path.join(PARENT, "clawback-hour", "x.md").replace(/\\/g, "/").toLowerCase());
   });
 });
 

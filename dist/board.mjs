@@ -407,7 +407,7 @@ function parseReport(text) {
   }
 }
 function parseOrThrow(text) {
-  const lines = text.split("\n");
+  const lines = text.replace(/\r\n/g, "\n").split("\n");
   const line = (index) => lines[index] ?? "";
   const skipBlank = (index) => {
     let i2 = index;
