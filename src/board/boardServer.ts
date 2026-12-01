@@ -1,5 +1,6 @@
 import http from "node:http";
 import { createProxyVerifier, UNAUTHORIZED_BODY, type ProxyVerifier } from "./proxyAuth";
+import { loadHistory } from "./reportHistory";
 import { locateLatestReport, type LocateResult } from "./reportLocator";
 import { parseReport } from "./reportParser";
 import type { BoardData } from "./types";
@@ -158,6 +159,10 @@ export function createBoardServer(options: BoardServerOptions): http.Server {
       } else {
         send(req, res, jsonReply(500, { error: "report could not be read" }));
       }
+      return;
+    }
+    if (pathname === "/api/board/history") {
+      send(req, res, jsonReply(200, await loadHistory(options.home)));
       return;
     }
     send(req, res, jsonReply(404, { error: "not found" }));

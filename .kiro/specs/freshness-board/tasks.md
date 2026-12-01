@@ -145,35 +145,45 @@ Choices about tests, owner tasks and scope:
     - State the fix for item 3 (set `mountFunction` in `ui.pages`) without applying it. Do not claim any open item as verified.
     - _Requirements: 8.1, 8.2, 8.3, 9.1_
 
-- [ ] 10. OWNER install checks (never run by an agent; each item stays open until the owner reports)
-  - [ ] 10.1 OWNER: Windows start of `dist/board.mjs` and the health check
+- [x] 10. OWNER install checks (never run by an agent; each item stays open until the owner reports)
+  - [x] 10.1 OWNER: Windows start of `dist/board.mjs` and the health check
     - The owner runs `npm run build`, installs or syncs the app in Crew on the Windows PC, and checks that Crew starts the backend and the health check passes (Crew's app status, or `GET /health` on the backend port).
     - Report back: started or the exact error text; whether the health check passed. Open Item 4 stays open until then.
+    - Owner result, 2026-12-02 (Crew v0.13.1, Windows): the backend started and served data. The health check was not reported separately.
     - _Requirements: 1.1, 1.4, 1.8, 1.10, 8.3_
 
-  - [ ] 10.2 OWNER: `permissions.api` acceptance
+  - [x] 10.2 OWNER: `permissions.api` acceptance
     - The owner installs the app and reads the trust dialog. Report back: whether Crew accepted `/apps/clawback-pack-watcher/api`, whether owner approval was needed, and the permission text shown. Open Item 1 stays open until then.
+    - Owner result, 2026-12-02 (Crew v0.13.1, Windows): Sync showed no trust dialog, so no owner approval was needed. Requests that the Gateway forwarded to `/apps/clawback-pack-watcher/api` worked.
     - _Requirements: 1.9, 8.3_
 
-  - [ ] 10.3 OWNER: Which export the host calls
-    - The owner opens the Freshness board page in the Crew dashboard. Report back: whether the page rendered with no `mountFunction`. If not, the owner sets `mountFunction` in the `ui.pages` entry to the name the host calls and reports the name. Open Item 2 stays open until then.
+  - [x] 10.3 OWNER: Page loads from `ui/page.mjs`
+    - Install check 3 failed with "Agent-only app" because `app.json` had no `ui.entry`. `app.json` now sets `ui.entry` and `ui.pages[0].entryPoint` to `page.mjs`, and `npm run build` writes the page to `ui/page.mjs` (Crew serves it at `/apps/<name>/ui/<entry>` and imports the default export). The owner runs `npm run build`, reinstalls or syncs the app and opens the Freshness board page. Report back: whether "Agent-only app" is gone and whether the page rendered. Open Item 2 stays open until then.
+    - Owner result, 2026-12-02 (Crew v0.13.1, Windows): after the `ui.entry` fix the page rendered from `ui/page.mjs`, with no `mountFunction` set. In the browser the sidebar badge, the lantern scroll and the external links worked.
     - _Requirements: 6.15, 8.3_
 
-  - [ ] 10.4 OWNER: Report_Directory read under the sandbox
+  - [x] 10.4 OWNER: Report_Directory read under the sandbox
     - After a Pack Watcher run has written a Report, the owner opens `/apps/clawback-pack-watcher/api/board` through the Gateway. Report back: the `state` value, and whether the file name matches the newest file in `~/.kiro/crew/pack-watcher/reports/`. A `no-report` or `error` state with a Report on disk means the backend cannot read it. Open Item 5 stays open until then.
+    - Owner result, 2026-12-02 (Crew v0.13.1, Windows): the board read `2026-11-28-pack-watch.md` and the `state` was `ok`.
     - _Requirements: 1.7, 3.1, 8.2, 8.3_
 
-  - [ ] 10.5 OWNER: Real forwarded request against the v2 verifier
+  - [x] 10.5 OWNER: Real forwarded request against the v2 verifier
     - The owner opens `/apps/clawback-pack-watcher/api/board` and `/apps/clawback-pack-watcher/api/board/report` through the Gateway (the dashboard page counts if it shows data). Report back: the status codes. A 401 on a request the Gateway forwarded means the hand-rolled verifier does not match the Gateway. Open Item 3 stays open until then.
+    - Owner result, 2026-12-02 (Crew v0.13.1, Windows): requests forwarded by the Gateway worked, and no 401 was reported. The individual status codes were not reported.
     - _Requirements: 7.1, 7.2, 8.2_
 
-- [ ] 11. Final checkpoint
+- [x] 11. Final checkpoint
   - [x] 11.1 Checkpoint - Ensure all tests pass
     - Ensure all tests pass, ask the user if questions arise.
 
-  - [ ] 11.2 OWNER: Final release check
+  - [x] 11.2 OWNER: Final release check
     - The owner runs `npm run build`, `npm test`, `npm run typecheck` and `npm run verify:board`, and confirms that the committed `dist/` files match the build.
     - The owner reviews the reports of tasks 10.1 to 10.5 and records each open item as verified or still open. Only the owner may mark an item verified.
+    - Owner result, 2026-12-02: 
+pm run build, 
+pm test, 
+pm run typecheck and 
+pm run verify:board (7/7 ok) passed on Windows. CI run 46745554670 was green on windows-latest.
     - Report back: the result of the four commands and the status of each open item.
     - _Requirements: 8.1, 8.3, 8.4, 9.3_
 

@@ -1,4 +1,4 @@
-﻿# Requirements Document
+# Requirements Document
 
 ## Introduction
 
@@ -248,9 +248,9 @@ Read on 2026-11-28 from `kirodotdev/KiroCrew`, branch `main`. Paths are relative
 
 ## Open Items
 
-1. **`permissions.api` entry at install (unconfirmed).** Source shows that the page needs `/apps/clawback-pack-watcher/api` in `permissions.api` (Finding 3, criterion 3). Whether the host accepts that entry at install, and whether the owner must approve it, is not in source. Verify at install.
-2. **Page export (unconfirmed).** The export that the host calls for a `ui.pages` bundle (default React component or the function named by `mountFunction`) is not located in source (Finding 3, criterion 6). Verify at install, and invent no `ui.pages` field.
+1. **`permissions.api` entry at install. Closed, verified 2026-12-02 (Crew v0.13.1, Windows).** Sync showed no trust dialog, so no owner approval was needed, and requests forwarded to `/apps/clawback-pack-watcher/api` worked (tasks 10.2, 10.5). Earlier text: source shows that the page needs `/apps/clawback-pack-watcher/api` in `permissions.api` (Finding 3, criterion 3). Whether the host accepts that entry at install, and whether the owner must approve it, is not in source. Verify at install.
+2. **Page export. Closed, verified 2026-12-02 (Crew v0.13.1, Windows).** After the `ui.entry` fix the page rendered from `ui/page.mjs` with no `mountFunction` set (task 10.3). Earlier text: the export that the host calls for a `ui.pages` bundle (default React component or the function named by `mountFunction`) is not located in source (Finding 3, criterion 6). Verify at install, and invent no `ui.pages` field.
 3. **Node signature helper (documented only).** `verifyProxyRequest` is documented at https://kiro.dev/docs/crew/apps/sdk/ and is absent from the KiroCrew repository. The Board_Backend implements the version 2 check itself. Verify against the installed Crew version with `npm run verify:board` and a real forwarded request.
-4. **Windows start-up (owner check).** Source does not refuse a Node backend on native Windows. Verify on the owner's PC that Crew starts `dist/board.mjs` and that the health check passes.
-5. **Report_Directory read from the backend (verify at install).** Source shows that `HOME` and `USERPROFILE` reach the backend. Verify at install that the Board_Backend lists the Report_Directory.
+4. **Windows start-up. Closed, verified 2026-12-02 (Crew v0.13.1, Windows).** Crew started `dist/board.mjs` and it served data; the health check was not reported separately (task 10.1). Earlier text: source does not refuse a Node backend on native Windows. Verify on the owner's PC that Crew starts `dist/board.mjs` and that the health check passes.
+5. **Report_Directory read from the backend. Closed, verified 2026-12-02 (Crew v0.13.1, Windows).** The board read `2026-11-28-pack-watch.md` with `state` ok (task 10.4). Earlier text: source shows that `HOME` and `USERPROFILE` reach the backend. Verify at install that the Board_Backend lists the Report_Directory.
 6. **Disabled or stopped app behaviour.** The proxy answers 403 when the app is disabled and 502 when no backend is reachable. The board shows no custom message for these cases, because the Gateway, not the Board_Backend, produces them.

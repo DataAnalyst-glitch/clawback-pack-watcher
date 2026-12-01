@@ -144,15 +144,16 @@ describe("board backend and page", () => {
     }
   });
 
-  it("declares exactly one ui page for dist/page.mjs with documented fields only", () => {
+  it("declares ui.entry and exactly one ui page for page.mjs with documented fields only", () => {
     expect(app.ui.pages).toHaveLength(1);
     const page = app.ui.pages[0];
-    expect(page.entryPoint).toBe("dist/page.mjs");
+    expect(app.ui.entry).toBe("page.mjs");
+    expect(page.entryPoint).toBe("page.mjs");
     expect(page.route).toBe("/board");
     expect(page.label).toBe("Freshness board");
     expect(page).not.toHaveProperty("mountFunction");
     for (const key of Object.keys(page)) expect(DOCUMENTED_PAGE_FIELDS).toContain(key);
-    expect(Object.keys(app.ui)).toEqual(["pages"]);
+    expect(Object.keys(app.ui).sort()).toEqual(["entry", "pages"]);
   });
 
   it("lists only the board proxy path in permissions.api", () => {
@@ -169,6 +170,6 @@ describe("board backend and page", () => {
 
   it("points at files that the build produces", () => {
     expect(existsSync(new URL("../dist/board.mjs", import.meta.url))).toBe(true);
-    expect(existsSync(new URL("../dist/page.mjs", import.meta.url))).toBe(true);
+    expect(existsSync(new URL("../ui/page.mjs", import.meta.url))).toBe(true);
   });
 });

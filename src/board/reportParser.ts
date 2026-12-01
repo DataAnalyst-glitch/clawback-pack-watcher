@@ -302,7 +302,8 @@ export function parseReport(text: string): ParseResult {
 }
 
 function parseOrThrow(text: string): ParseResult {
-  const lines = text.split("\n");
+  // A Report checked out with CRLF line endings (Windows, autocrlf) reads the same as one with LF.
+  const lines = text.replace(/\r\n/g, "\n").split("\n");
   const line = (index: number): string => lines[index] ?? "";
   const skipBlank = (index: number): number => {
     let i = index;

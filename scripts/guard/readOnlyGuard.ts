@@ -3,8 +3,8 @@ import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-/** Root of this repository (Requirement 11, Workspace_Root). */
-export const WORKSPACE_ROOT = "c:\\Users\\ADMIN\\Documents\\clawback-pack-watcher";
+/** Root of this repository (Requirement 11, Workspace_Root): two folders above this file, wherever the repository is checked out. */
+export const WORKSPACE_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
 
 export const BLOCK_SENTENCE = "Pack Watcher guard: writes outside this repository are blocked.";
 
