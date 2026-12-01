@@ -60,6 +60,11 @@ function createProxyVerifier(options) {
   };
 }
 
+// src/board/reportHistory.ts
+import { readdir as readdir2, readFile as readFile2, stat as stat2 } from "node:fs/promises";
+import os2 from "node:os";
+import path2 from "node:path";
+
 // src/board/reportLocator.ts
 import { readdir, readFile, stat } from "node:fs/promises";
 import os from "node:os";
@@ -100,6 +105,16 @@ function selectLatestReport(entries) {
     if (best === null || compareCandidates(candidate, best) > 0) best = candidate;
   }
   return best === null ? null : best.name;
+}
+function selectReportNames(entries, limit) {
+  const candidates = [];
+  for (const entry of entries) {
+    if (!entry.isFile) continue;
+    const key = parseReportName(entry.name);
+    if (key !== null) candidates.push({ key, name: entry.name });
+  }
+  candidates.sort((a, b) => compareCandidates(b, a));
+  return candidates.slice(0, Math.max(0, limit)).map((c) => c.name);
 }
 function reportDirectoryFor(home) {
   return path.join(home, ".kiro", "crew", "pack-watcher", "reports");
@@ -456,6 +471,53 @@ function skipBlankIn(lines) {
   return i;
 }
 
+// src/board/reportHistory.ts
+var HISTORY_LIMIT = 12;
+function errorMessage2(error) {
+  return error instanceof Error ? error.message : String(error);
+}
+function errorCode2(error) {
+  return typeof error === "object" && error !== null && "code" in error ? String(error.code) : void 0;
+}
+function unreadable(fileName, note) {
+  return { fileName, runDate: parseReportName(fileName)?.runDate ?? "unknown", state: "unreadable", staleCount: null, counts: null, note };
+}
+function summariseReport(fileName, text) {
+  const parsed = parseReport(text);
+  if (parsed.kind === "parse-failure") return unreadable(fileName, parsed.reason);
+  const { freshness, links } = parsed;
+  const staleCount = freshness.status === "ok" && "rows" in freshness ? freshness.staleCount : null;
+  const counts = links.status === "ok" && "rows" in links ? { OK: links.counts.OK, REDIRECT: links.counts.REDIRECT, BROKEN: links.counts.BROKEN, UNREACHABLE: links.counts.UNREACHABLE } : null;
+  return { fileName, runDate: parsed.runDate, state: "ok", staleCount, counts };
+}
+async function loadHistory(home = os2.homedir(), ops = { readdir: readdir2, stat: stat2, readFile: readFile2 }, limit = HISTORY_LIMIT) {
+  const reportDirectory = reportDirectoryFor(home);
+  let entries;
+  try {
+    const dirents = await ops.readdir(reportDirectory, { withFileTypes: true });
+    entries = dirents.map((d) => ({ name: d.name, isFile: d.isFile() }));
+  } catch (error) {
+    const code = errorCode2(error);
+    if (code === "ENOENT" || code === "ENOTDIR") return { state: "ok", reports: [] };
+    return { state: "error", message: errorMessage2(error) };
+  }
+  const reports = [];
+  for (const fileName of selectReportNames(entries, limit)) {
+    const filePath = path2.join(reportDirectory, fileName);
+    try {
+      const info = await ops.stat(filePath);
+      if (info.size > MAX_REPORT_BYTES) {
+        reports.push(unreadable(fileName, "report file too large"));
+        continue;
+      }
+      reports.push(summariseReport(fileName, await ops.readFile(filePath, "utf8")));
+    } catch (error) {
+      reports.push(unreadable(fileName, errorMessage2(error)));
+    }
+  }
+  return { state: "ok", reports };
+}
+
 // src/board/boardServer.ts
 var MAX_BODY_BYTES = 1048576;
 var JSON_TYPE = "application/json; charset=utf-8";
@@ -566,6 +628,10 @@ function createBoardServer(options) {
       } else {
         send(req, res, jsonReply(500, { error: "report could not be read" }));
       }
+      return;
+    }
+    if (pathname === "/api/board/history") {
+      send(req, res, jsonReply(200, await loadHistory(options.home)));
       return;
     }
     send(req, res, jsonReply(404, { error: "not found" }));

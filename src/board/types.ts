@@ -71,6 +71,30 @@ export type BoardData =
   | { state: "no-report" }
   | { state: "error"; fileName?: string; reportDirectory?: string; message: string };
 
+/** Link result counts of one Report. */
+export interface HistoryCounts {
+  OK: number;
+  REDIRECT: number;
+  BROKEN: number;
+  UNREACHABLE: number;
+}
+/** One Report in the run history. */
+export interface HistoryEntry {
+  fileName: string;
+  /** The Run_Date from the Report, or from the file name when the Report could not be parsed. */
+  runDate: string;
+  /** "ok" when the Report parsed. "unreadable" when it was too large, could not be read, or did not parse. */
+  state: "ok" | "unreadable";
+  /** Null when the Freshness section did not complete. */
+  staleCount: number | null;
+  /** Null when the Links section did not complete. */
+  counts: HistoryCounts | null;
+  /** Why the Report is unreadable. */
+  note?: string;
+}
+/** The JSON body of GET /api/board/history. */
+export type HistoryData = { state: "ok"; reports: HistoryEntry[] } | { state: "error"; message: string };
+
 /** Result of parsing one Report's Markdown text. */
 export type ParseResult =
   | {

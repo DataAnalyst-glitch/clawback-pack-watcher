@@ -44,9 +44,9 @@ export async function buildBoard(outfile: string): Promise<void> {
 }
 
 /** Names the host provides to the Board_Page. They are never bundled. */
-export const PAGE_EXTERNALS = ["react", "react-dom", "react-dom/client", "@kirocrew/app-sdk"];
+export const PAGE_EXTERNALS = ["react", "react-dom", "react-dom/client", "@kirocrew/app-sdk", "@kirocrew/app-sdk/ui"];
 
-/** Bundles the Board_Page as an ESM file for the browser, with the host-provided modules left external. */
+/** Bundles the Board_Page as an ESM file for the browser (written to ui/page.mjs, which Crew serves at /apps/<name>/ui/page.mjs), with the host-provided modules left external. */
 export async function buildPage(outfile: string): Promise<void> {
   await build({
     absWorkingDir: root,
@@ -74,5 +74,5 @@ const isMain =
 if (isMain) {
   await buildRun(path.join(root, "dist", "run.mjs"));
   await buildBoard(path.join(root, "dist", "board.mjs"));
-  await buildPage(path.join(root, "dist", "page.mjs"));
+  await buildPage(path.join(root, "ui", "page.mjs"));
 }

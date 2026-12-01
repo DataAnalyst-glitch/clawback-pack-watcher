@@ -29,11 +29,12 @@
     "entryPoint": "dist/board.mjs"
   },
   "ui": {
+    "entry": "page.mjs",
     "pages": [
       {
         "route": "/board",
         "label": "Freshness board",
-        "entryPoint": "dist/page.mjs"
+        "entryPoint": "page.mjs"
       }
     ]
   },

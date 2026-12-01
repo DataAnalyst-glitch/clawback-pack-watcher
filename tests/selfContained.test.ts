@@ -96,7 +96,7 @@ describe("self-contained run (task 6.10)", () => {
 });
 
 const boardFile = path.join(root, "dist", "board.mjs");
-const pageFile = path.join(root, "dist", "page.mjs");
+const pageFile = path.join(root, "ui", "page.mjs");
 
 /** Module specifiers of the static imports, dynamic imports and require calls in a bundle. */
 function importSpecifiers(source: string): string[] {
@@ -118,11 +118,11 @@ function listFilesRecursive(dir: string, found: string[] = []): string[] {
 }
 
 describe("board bundles (task 6.1)", () => {
-  it("dist/board.mjs and dist/page.mjs exist and are not gitignored", async () => {
+  it("dist/board.mjs and ui/page.mjs exist and are not gitignored", async () => {
     expect(existsSync(boardFile)).toBe(true);
     expect(existsSync(pageFile)).toBe(true);
     const lines = (await readFile(path.join(root, ".gitignore"), "utf8")).split(/\r?\n/).map((l) => l.trim());
-    for (const ignored of ["dist/", "dist", "dist/board.mjs", "dist/page.mjs", "*.mjs"]) expect(lines).not.toContain(ignored);
+    for (const ignored of ["dist/", "dist", "dist/board.mjs", "ui/page.mjs", "ui", "ui/", "*.mjs"]) expect(lines).not.toContain(ignored);
   });
 
   it("a fresh build is byte-identical to the committed dist/board.mjs", async () => {
@@ -131,7 +131,7 @@ describe("board bundles (task 6.1)", () => {
     expect((await readFile(out)).equals(await readFile(boardFile))).toBe(true);
   }, 60_000);
 
-  it("a fresh build is byte-identical to the committed dist/page.mjs", async () => {
+  it("a fresh build is byte-identical to the committed ui/page.mjs", async () => {
     const out = path.join(tmp, "fresh", "page.mjs");
     await buildPage(out);
     expect((await readFile(out)).equals(await readFile(pageFile))).toBe(true);
@@ -143,11 +143,11 @@ describe("board bundles (task 6.1)", () => {
     for (const specifier of specifiers) expect(specifier.startsWith("node:")).toBe(true);
   });
 
-  it("dist/page.mjs imports only the four external modules", async () => {
+  it("ui/page.mjs imports only the five external modules", async () => {
     const specifiers = importSpecifiers(await readFile(pageFile, "utf8"));
     expect(specifiers).toContain("@kirocrew/app-sdk");
     for (const specifier of specifiers) expect(PAGE_EXTERNALS).toContain(specifier);
-    expect(PAGE_EXTERNALS).toEqual(["react", "react-dom", "react-dom/client", "@kirocrew/app-sdk"]);
+    expect(PAGE_EXTERNALS).toEqual(["react", "react-dom", "react-dom/client", "@kirocrew/app-sdk", "@kirocrew/app-sdk/ui"]);
   });
 
   it("has no package.json under dist/", () => {

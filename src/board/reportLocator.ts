@@ -62,6 +62,21 @@ export function selectLatestReport(entries: readonly ReportEntry[]): string | nu
   return best === null ? null : best.name;
 }
 
+/**
+ * Picks up to `limit` Report names from a directory listing, newest first. The order is the reverse of the one
+ * `selectLatestReport` uses, so the first name is always the Latest_Report.
+ */
+export function selectReportNames(entries: readonly ReportEntry[], limit: number): string[] {
+  const candidates: { key: ReportKey; name: string }[] = [];
+  for (const entry of entries) {
+    if (!entry.isFile) continue;
+    const key = parseReportName(entry.name);
+    if (key !== null) candidates.push({ key, name: entry.name });
+  }
+  candidates.sort((a, b) => compareCandidates(b, a));
+  return candidates.slice(0, Math.max(0, limit)).map((c) => c.name);
+}
+
 /** The Report_Directory for a home directory: `<home>/.kiro/crew/pack-watcher/reports`. */
 export function reportDirectoryFor(home: string): string {
   return path.join(home, ".kiro", "crew", "pack-watcher", "reports");
