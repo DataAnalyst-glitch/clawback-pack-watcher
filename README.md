@@ -52,6 +52,8 @@ The report is `reports/2026-11-28-pack-watch.md`.
 
 ![Walkthrough of the Freshness board](docs/media/walkthrough.gif)
 
+[Watch the full video](https://youtu.be/e8JuUyuPdCM?t=134). The Crew part starts at 2:14.
+
 ## Install
 
 Needs Kiro Crew 0.13.1 or later (`minKiroCrewVersion` in `app.json`).
