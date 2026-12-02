@@ -9,6 +9,7 @@
     "build": "node --import tsx scripts/build.ts",
     "typecheck": "tsc --noEmit",
     "check:release": "node --import tsx scripts/checkRelease.ts",
+    "build:preview": "node --import tsx scripts/buildPreview.ts",
     "verify:board": "node --import tsx scripts/verifyBoard.ts"
   },
   "engines": {
