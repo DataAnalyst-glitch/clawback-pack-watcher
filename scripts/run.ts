@@ -320,7 +320,7 @@ export async function runOnce(deps: RunDeps): Promise<RunResult> {
   }
 }
 
-/** Placeholder reporter for command-line use. Task 6.2 binds the real Crew SDK call. */
+/** Console reporter. The Crew SDK documents no run-state call (task 6.2), so run state is the Report file plus this session output. */
 const consoleReporter: CrewReporter = {
   running: (d) => void console.log(`[crew] running ${d}`),
   finished: (d, f) => void console.log(`[crew] finished ${d} ${f}`),

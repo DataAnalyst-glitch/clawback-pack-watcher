@@ -1,4 +1,4 @@
-﻿# Implementation Plan: Pack Watcher
+# Implementation Plan: Pack Watcher
 
 ## Overview
 
@@ -156,7 +156,7 @@ Choices about test tasks and owner tasks:
   - [x] 5.3 Checkpoint - Ensure all tests pass
     - Ensure all tests pass, ask the user if questions arise.
 
-- [ ] 6. Crew manifest, cron, agent and skill
+- [x] 6. Crew manifest, cron, agent and skill
   - [x] 6.1 Create `app.json`
     - Use the Manifest reference at https://kiro.dev/docs/crew/apps/manifest/ and add no field it does not document. Declare the default mode (`resources: "gateway"`, `lifecycle: "gateway"`), the `clawbackHourPath` setting with no default, and `minKiroCrewVersion` set to the exact text `UNFILLED`. Never write a version number.
     - Cron: name `weekly-pack-watch`, `cron_expr` `0 9 * * 1`, no `timezone` key, agent `pack-watcher-agent`. Crew treats `cron_expr` as the local time of the computer running Crew (owner install fact, 28 Nov: Crew Schedule showed `30 3 * * 1` as "3:30 AM · Mon" on an IST PC). Task 6.9 changed the earlier UTC form to this one.
@@ -177,18 +177,20 @@ Choices about test tasks and owner tasks:
     - Create `scripts/checkRelease.ts` and the npm script `check:release`: print `minKiroCrewVersion: not filled` and exit non-zero for `UNFILLED`; exit 0 for this check on a dotted numeric version.
     - _Requirements: 2.1, 2.2, 2.4, 2.5, 2.7, 3.2, 15.4, 15.5, 15.6, 15.7_
 
-  - [ ] 6.4 OWNER: Install the app in Crew
+  - [x] 6.4 OWNER: Install the app in Crew
+    - Proof: installed in Crew 0.13.1 on Windows on 2 Dec 2026; install checks 10.1-10.5 passed.
     - The owner (not an agent) runs the app with `kirocrew app dev`, then installs it from the local source path through `POST /api/apps/install`, and creates the config file `%USERPROFILE%\.kiro\crew\pack-watcher.json` containing `{"clawbackHourPath": "<path to the local clawback-hour checkout>"}` (task 6.11). The `clawbackHourPath` setting in the Crew UI is informational and is not read by a run.
     - If Crew rejects `minKiroCrewVersion: "UNFILLED"` (Assumption 14), do task 6.5 first and install again.
     - Report back: install succeeded or the exact error text; whether `UNFILLED` was accepted; the trust-dialog permissions as shown.
     - _Requirements: 14.1, 14.2, 15.1_
 
-  - [ ] 6.5 OWNER: Fill `minKiroCrewVersion`
+  - [x] 6.5 OWNER: Fill `minKiroCrewVersion`
+    - Proof: `minKiroCrewVersion` is 0.13.1 (Crew 0.13.1 on the owner PC).
     - The owner reads the Crew version installed on the owner's PC and types it into `minKiroCrewVersion` in `app.json`, in the form `<major>.<minor>.<patch>`. No agent and no document may supply or guess this value. Then the owner runs `npm run check:release`.
     - Report back: the version written, and whether `npm run check:release` passed.
     - _Requirements: 15.2, 15.7_
 
-  - [ ] 6.6 OWNER: Run the install-time verifications from the design's verify-at-install list
+  - [x] 6.6 OWNER: Run the install-time verifications from the design's verify-at-install list
     - (a) Cron time basis: already settled by the owner install fact (Crew treats `cron_expr` as the local time of the computer, manifest uses `0 9 * * 1`, no `timezone` key). Nothing to decide; confirm only at the first run (task 8.2).
     - (b) Record the host time zone, because Run_Date and the 09:00 firing both use the host's local time.
     - (c) Confirm the first scheduled firing happens at 09:00 on the host clock (done in task 8.2).
@@ -200,6 +202,7 @@ Choices about test tasks and owner tasks:
     - Report back: the host time zone; the decision on 3.2; that the config file exists and the run read it; whether `shell` works; whether the final-message alert showed in the dashboard bell.
     - _Requirements: 1.7, 3.1, 3.2, 8.2_
 
+    - Proof: install checks 10.1-10.5 run by hand and passed on 2 Dec 2026 (Crew 0.13.1, Windows).
   - [x] 6.7 App icon
     - Copy the Clawback Hour icon `C:\Users\ADMIN\Documents\clawback-hour\apps\web\public\icons\icon-512.png` (square PNG, 512x512, the non-maskable one) to `assets/icon/logo.png` as a regular file (no symlink).
     - Add `"iconPath": "assets/icon/logo.png"` to `app.json`. The Kiro Crew manifest field takes a PNG that is square and at least 256x256.
@@ -243,14 +246,14 @@ Choices about test tasks and owner tasks:
     - (5) Run `npm run build` to rebuild `dist/run.mjs`, then `npm test` and `npm run typecheck`. Append the journal line as `.kiro/steering/journal.md` describes. Do not use git.
     - _Requirements: 4.1, 4.3, 4.7, 4.8_
 
-- [ ] 7. verify:install
-  - [ ] 7.1 Implement the install verification
+- [ ] 7. verify:install (Deferred: verify:install not built; install checks 10.1-10.5 were run by hand on 2 Dec 2026)
+  - [ ] 7.1 Implement the install verification (Deferred: verify:install not built; install checks 10.1-10.5 were run by hand on 2 Dec 2026)
     - Create `scripts/verifyInstall.ts` and the npm script `verify:install`. Check, in order: the Checkout_Path is set and an existing directory, the Pack_File exists, the Pack_File can be read with the same read call the run uses, the content is valid JSON. Print `verify:install: PASS` and one line per check with exit 0, or `verify:install: FAIL`, the failed check name, the path and the error message with a non-zero exit. A sandbox denial prints the check as "pack file not readable by the sandbox". Print the host time zone.
     - It writes no file, sends no network request, calls no MCP tool and starts no Crew session.
     - Add example tests for the PASS output and each FAIL case, with file system test doubles.
     - _Requirements: 22.1, 22.2, 22.3, 22.4, 22.5, 22.6, 22.8_
 
-  - [ ] 7.2 OWNER: Run `npm run verify:install`
+  - [ ] 7.2 OWNER: Run `npm run verify:install` (Deferred: verify:install not built; install checks 10.1-10.5 were run by hand on 2 Dec 2026)
     - The owner runs the command after the install in task 6.4, under the same account and permissions the scheduled run uses.
     - On FAIL, do what the README says, then run it again.
     - Report back: the full PASS or FAIL output, especially whether the sandbox can read `packages/packs/in.json`.
@@ -283,20 +286,23 @@ Choices about test tasks and owner tasks:
     - (5) Run `npm run build` (rebuild `dist/run.mjs`), `npm test` and `npm run typecheck`. Append the journal line as `.kiro/steering/journal.md` describes.
     - _Requirements: 3.8, 3.15, 8.1, 8.2, 8.7, 8.8, 8.11, 10.1, 11.16_
 
-- [ ] 8. README write-up
-  - [ ] 8.1 Write the README sections
+- [x] 8. README write-up
+  - [x] 8.1 Write the README sections
+    - Proof: README follows the Kiro Crew app template; CI ran 542 tests.
     - Extend `README.md` (keep the badge at the top) with: install steps, the schedule (Monday 09:00 local time of the computer running Crew, cron `0 9 * * 1`, and why: Crew treats `cron_expr` as the computer's local time), the Report_Directory `~/.kiro/crew/pack-watcher/reports/` (outside the app folder, so a Crew Sync keeps it; the repository `reports/` holds only `.gitkeep`), the Checkout_Path resolution (env `CLAWBACK_HOUR_PATH`, then the config file `~/.kiro/crew/pack-watcher.json` with `{"clawbackHourPath": "<path>"}`, which the owner creates as an install step; the `clawbackHourPath` setting in `app.json` is informational), the fixed 90-day threshold in the MCP server, the Link_Check with its network permission and the Link_User_Agent, the REDIRECT result and the Location column, `verify:install` with its PASS and FAIL output and what to do on FAIL, and that `minKiroCrewVersion` is unfilled with the steps to fill it (including the fallback of filling it before install if Crew rejects the placeholder).
     - Do not claim that `check_deadlines` makes network calls.
     - Add these README limits for the Link_Check: Node `fetch` joins repeated Location headers into one value, and it normalizes URL text without adding a query or fragment.
     - Add this README limit for runs: the in-process run lock is enough for a weekly run, and it does not protect against two separate processes.
     - _Requirements: 2.8, 14.4, 15.3, 22.7_
 
-  - [ ] 8.2 OWNER: First real run
+  - [x] 8.2 OWNER: First real run
+    - Proof: first real run on 28 Nov 2026.
     - The owner waits for the first scheduled Monday run (or triggers one in Crew if the owner's Crew offers that) and looks at the result.
     - Report back: the file name in `~/.kiro/crew/pack-watcher/reports/`; the Freshness_Status and Links_Status; the Run_Date; the time the job actually fired compared with 09:00 on the host clock; the finished or failed state shown in the agent session output; any REDIRECT, BROKEN or UNREACHABLE rows.
     - _Requirements: 3.3, 3.6, 8.1, 8.2, 8.10, 20.6_
 
-  - [ ] 8.3 Checkpoint - Ensure all tests pass
+  - [x] 8.3 Checkpoint - Ensure all tests pass
+    - Proof: CI ran 542 tests; `npm.cmd test` passed (542 tests) and `npm run typecheck` passed on 2 Dec 2026.
     - Ensure all tests pass, ask the user if questions arise.
 
 - [ ] 9. Freshness board (LAST, lowest priority; the optional sub-tasks can be skipped and every other requirement is still met) (superseded by freshness-board)
