@@ -78,3 +78,4 @@
 2026-12-02 | none | tests/draftedFix.property.test.tsx, src/board/boardView.tsx, ui/page.mjs | Auto | npm.cmd test (39 files, 540 tests): pass after npm run build; npm.cmd run typecheck: pass
 2026-12-02 | none | README.md, docs/WRITEUP.md, docs/kiro-journal.md | Auto | npx.cmd vitest run tests/readme.test.ts: 6 passed
 2026-12-02 | none | preview/appSdkStub.mjs, preview/main.mjs, preview/index.html, scripts/buildPreview.ts, tests/preview.test.ts, .github/workflows/pages.yml, package.json, .gitignore, docs/kiro-journal.md | Auto | npm.cmd test (40 files, 542 tests): pass; npm.cmd run typecheck: pass
+2026-12-02 | none | preview/index.html, tests/preview.test.ts, README.md, docs/WRITEUP.md, docs/kiro-journal.md | Auto | npm.cmd test (40 files, 542 tests): pass

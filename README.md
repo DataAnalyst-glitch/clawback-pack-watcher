@@ -54,6 +54,8 @@ The report is `reports/2026-11-28-pack-watch.md`.
 
 [Watch the full video](https://youtu.be/e8JuUyuPdCM?t=134). The Crew part starts at 2:14.
 
+[Live preview outside Crew (real 28 Nov report)](https://dataanalyst-glitch.github.io/clawback-pack-watcher/)
+
 ## Install
 
 Needs Kiro Crew 0.13.1 or later (`minKiroCrewVersion` in `app.json`).

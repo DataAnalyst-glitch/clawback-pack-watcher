@@ -12,7 +12,7 @@ describe("Pages preview", () => {
   it("builds a site with the banner and the real report of 28 Nov 2026", async () => {
     await buildPreview(dir);
     const html = readFileSync(path.join(dir, "index.html"), "utf8");
-    expect(html).toContain("Preview outside Kiro Crew · real report of 28 Nov 2026 · read-only");
+    expect(html).toContain("Preview outside Kiro Crew \u00b7 real report of 28 Nov 2026 \u00b7 read-only");
     expect(existsSync(path.join(dir, "main.js"))).toBe(true);
     const js = readFileSync(path.join(dir, "main.js"), "utf8");
     expect(js).toContain("2026-11-28-pack-watch.md");
