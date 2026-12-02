@@ -80,3 +80,4 @@
 2026-12-02 | none | preview/appSdkStub.mjs, preview/main.mjs, preview/index.html, scripts/buildPreview.ts, tests/preview.test.ts, .github/workflows/pages.yml, package.json, .gitignore, docs/kiro-journal.md | Auto | npm.cmd test (40 files, 542 tests): pass; npm.cmd run typecheck: pass
 2026-12-02 | none | preview/index.html, tests/preview.test.ts, README.md, docs/WRITEUP.md, docs/kiro-journal.md | Auto | npm.cmd test (40 files, 542 tests): pass
 2026-12-02 | pack-watcher tasks 6,6.4,6.5,6.6,7,7.1,7.2,8,8.1,8.2,8.3 | .kiro/specs/pack-watcher/tasks.md, scripts/run.ts | Auto | Tests: npm.cmd test passed (542 tests), npm run typecheck passed
+2026-12-02 | none | README.md | Auto | Tests: npx.cmd vitest run tests/readme.test.ts passed (6 tests)

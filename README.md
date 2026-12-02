@@ -4,7 +4,7 @@
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/media/hero-dark.png">
-  <img src="docs/media/hero-light.png" alt="The Freshness board: a night sky with one lantern per checked link, hung from one string">
+  <img src="docs/media/hero-light.png" alt="Freshness board in Kiro Crew">
 </picture>
 
 ## What it is
